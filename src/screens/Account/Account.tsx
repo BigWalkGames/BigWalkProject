@@ -13,6 +13,7 @@ import { ProfilePicture } from '../../components/ProfilePicture/ProfilePicture';
 import { ProfilePicturePicker } from '../../features/profile/ProfilePicturePicker';
 import { useMyProfilePicture } from '../../features/profile/useMyProfilePicture';
 import { KeySkinPicker } from '../../features/skins/KeySkinPicker';
+import { BackgroundPicker } from '../../features/skins/BackgroundPicker';
 import { AccountPrompt } from './AccountPrompt';
 
 // To add a tab later: add it here, then add its content below.
@@ -138,7 +139,12 @@ export default function Account() {
             </>
           )}
 
-          {activeTab === 'customization' && <KeySkinPicker />}
+          {activeTab === 'customization' && (
+            <>
+              <KeySkinPicker />
+              <BackgroundPicker />
+            </>
+          )}
         </div>
 
         {formOpen && (

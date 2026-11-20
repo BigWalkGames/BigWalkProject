@@ -18,11 +18,13 @@ import MatchHistory from './screens/MatchHistory/MatchHistory';
 import Leaderboards from './screens/Leaderboards/Leaderboards';
 import ResetPassword from './screens/ResetPassword/ResetPassword';
 import { KeySkinApplier } from './features/skins/KeySkinApplier';
+import { BackgroundApplier } from './features/skins/BackgroundApplier';
 
 export default function App() {
   return (
     <AuthGate fallback={<GuestLoginPage />}>
       <KeySkinApplier />
+      <BackgroundApplier />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/solo" element={<Solo />} />

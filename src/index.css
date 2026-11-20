@@ -85,11 +85,12 @@ html, body, #root { height: 100%; margin: 0; }
 
 /* Page scroll bar, same look as the History table and Results boxes */
 html {
-  scrollbar-color: var(--color-frame) var(--color-screen);
+  scrollbar-color: var(--color-frame) var(--bg-base, var(--color-screen));
 }
 
 body {
-  background: var(--color-screen);
+  /* --bg-base: the Member's background color (Account > Customization), if picked. */
+  background: var(--bg-base, var(--color-screen));
   color: var(--color-ink);
   font-family: var(--font);
   -webkit-font-smoothing: none;

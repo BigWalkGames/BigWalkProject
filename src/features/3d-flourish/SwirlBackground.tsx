@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react'
 import { createGrid, gridSize, renderFrame, SWIRL_STYLES, type SwirlVariant } from './swirl'
 import type { SwirlWorkerMessage } from './swirl.worker'
 import { usePrefersReducedMotion } from './usePrefersReducedMotion'
+import { BACKGROUND_PARTS, type BackgroundColors } from '../skins/backgroundColors'
+import { useMyBackgroundColors } from '../skins/useMyBackgroundColors'
 import './SwirlBackground.css'
 
 /** Design tokens for bands 0-3 (see swirl.ts), with fallbacks. */
@@ -11,6 +13,9 @@ const BAND_TOKENS: [string, string][] = [
   ['--color-outline-light', '#c0a180'],
   ['--color-accent', '#d98e36'],
 ]
+
+/** The background part that recolors each band (Account > Customization > Background). */
+const BAND_PARTS = BACKGROUND_PARTS.map((part) => part.id)
 
 const supportsWorker =
   typeof Worker !== 'undefined' &&
@@ -39,12 +44,14 @@ export function SwirlBackground({
   const boxRef = useRef<HTMLDivElement>(null)
   const reducedMotion = usePrefersReducedMotion()
   const moving = animated && !reducedMotion
+  // A Member's background colors. A new pick redraws the swirl right away.
+  const custom = useMyBackgroundColors()
 
   useEffect(() => {
     const box = boxRef.current
     if (!box) return
     const style = SWIRL_STYLES[variant]
-    const colors = readBandColors(style.colorStrength, style.accentStrength)
+    const colors = readBandColors(style.colorStrength, style.accentStrength, custom)
 
     // A fresh canvas per mount: a canvas can only be handed to a worker once.
     const canvas = document.createElement('canvas')
@@ -118,7 +125,7 @@ export function SwirlBackground({
       observer.disconnect()
       canvas.remove()
     }
-  }, [variant, moving])
+  }, [variant, moving, custom])
 
   return <div ref={boxRef} className="swirl-bg" aria-hidden="true" />
 }
@@ -128,7 +135,7 @@ export function SwirlBackground({
  * color is moved `strength` of the way from --color-screen toward its token
  * (1 = the token itself), which is how the faded variant gets its soft look.
  */
-function readBandColors(strength: number, accentStrength: number): Uint32Array {
+function readBandColors(strength: number, accentStrength: number, custom: BackgroundColors): Uint32Array {
   const css = getComputedStyle(document.documentElement)
   const parse = document.createElement('canvas').getContext('2d')
   const rgb = (token: string, fallback: string): [number, number, number] => {
@@ -140,10 +147,18 @@ function readBandColors(strength: number, accentStrength: number): Uint32Array {
     return [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)) as [number, number, number]
   }
 
-  const screen = rgb(...BAND_TOKENS[0])
+  // A picked background color replaces that band's design token.
+  const bandColor = (band: number) => {
+    const [token, fallback] = BAND_TOKENS[band]
+    const picked = custom[BAND_PARTS[band]]
+    // No token for a picked color: rgb() falls back to the color itself.
+    return picked ? rgb('--bg-picked-none', picked) : rgb(token, fallback)
+  }
+
+  const screen = bandColor(0)
   const packed = new Uint32Array(BAND_TOKENS.length)
-  BAND_TOKENS.forEach(([token, fallback], band) => {
-    const target = rgb(token, fallback)
+  BAND_TOKENS.forEach((_, band) => {
+    const target = bandColor(band)
     const amount = band === 3 ? accentStrength : band === 0 ? 1 : strength
     const [r, g, b] = target.map((v, k) => Math.round(screen[k] + (v - screen[k]) * amount))
     // ImageData is RGBA in memory; as a little-endian 32-bit number that's
