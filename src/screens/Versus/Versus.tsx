@@ -15,16 +15,18 @@ import { WordsDisplay } from '../../features/typing/components/WordsDisplay';
 import { EmoteChat } from '../../features/versus/EmoteChat';
 import { CountUp } from '../../features/versus/CountUp';
 import { PlayerCards } from '../../features/versus/PlayerCards';
+import { PlayerList } from '../../features/versus/PlayerList';
 import { PlayerProgress } from '../../features/versus/PlayerProgress';
+import { RankingList } from '../../features/versus/RankingList';
+import { profileOf, resultHeadline, type PlayerProfile } from '../../features/versus/groupRace';
 import { useEmoteKeys } from '../../features/versus/useEmoteKeys';
 import { useVersusRace } from '../../features/versus/useVersusRace';
 import { COUNT_MS, NUMBERS_DELAY_MS, useMatchEndMorph } from '../../features/versus/useMatchEndMorph';
 import { ProfilePicture } from '../../components/ProfilePicture/ProfilePicture';
-import { opponentProfile } from '../../features/profile/profilePicture';
 import { useMyProfilePicture } from '../../features/profile/useMyProfilePicture';
 import { useHotkeys } from '../../hooks/useHotkeys';
 import { useQuickMatch } from '../../net/useQuickMatch';
-import { getState, sendChat, setReady, type Emote, type Progress } from '../../net/quickMatch';
+import { getState, isHost, sendChat, setReady, startGame, type Emote, type Progress } from '../../net/quickMatch';
 import '../../features/typing/components/typing.css';
 import '../TimeAttack/TimeAttack.css';
 import '../../features/versus/versus.css';
@@ -38,12 +40,14 @@ import '../../features/versus/versus.css';
  */
 export default function Versus() {
   const navigate = useNavigate();
-  const { status, mode, match, countdown, raceStartedAt, opponent, result, sessionId, lobby, matchNumber, roomEnded, emotes, textChat } =
+  const { status, mode, match, countdown, raceStartedAt, opponent, others, leftIds, profiles, result, sessionId, lobby, matchNumber, roomEnded, emotes, textChat } =
     useQuickMatch();
+  const group = (match?.players.length ?? 0) > 2;
 
   // Custom Game rematch: who has pressed Ready again.
   const me = lobby?.players.find((player) => player.id === sessionId);
-  const friend = lobby?.players.find((player) => player.id !== sessionId);
+  const otherPlayers = lobby?.players.filter((player) => player.id !== sessionId) ?? [];
+  const readyOthers = otherPlayers.filter((player) => player.ready);
 
   // Opened directly (a refresh, or typing the address): there is no match, so go back.
   // Only checked once on arrival: a match that ends badly also goes idle, and
@@ -63,28 +67,40 @@ export default function Versus() {
   };
   const playAgainNow = () => {
     if (status !== 'finished') return false;
-    // Quick Match: queue again. Custom Game: leave this room to make or join another.
-    navigate(mode === 'custom' ? '/multiplayer/custom' : '/multiplayer/matchmaking', { replace: true });
+    // Quick Match: queue again. Party: join another one. Custom Game: leave this room to make or join another.
+    const next = mode === 'custom' ? '/multiplayer/custom' : mode === 'party' ? '/multiplayer/party' : '/multiplayer/matchmaking';
+    navigate(next, { replace: true });
   };
-  useHotkeys({ r: rematch, q: playAgainNow });
+  // Custom Game host: start the rematch without waiting for everyone to press Ready.
+  const canStartNow = canRematch && isHost({ lobby, sessionId }) && (lobby?.players.length ?? 0) >= 2;
+  const startNow = () => {
+    if (!canStartNow) return false;
+    startGame();
+  };
+  useHotkeys({ r: rematch, q: playAgainNow, s: startNow });
 
   if (!match) {
     return <ScreenLayout title="Versus" backTo="/multiplayer" background="faded-still" header="gameplay"><p>Waiting for the match...</p></ScreenLayout>;
   }
   // The rematch banner under the headline. `request` is the one that must not be missed.
-  const friendWantsRematch = canRematch && Boolean(friend?.ready) && !me?.ready;
+  const friendWantsRematch = canRematch && readyOthers.length > 0 && !me?.ready;
   let playAgain = '';
   let playAgainTone: RematchTone = 'info';
   if (mode === 'custom') {
     if (roomEnded) {
-      playAgain = 'Your friend left, so the room is closed.';
+      playAgain = group ? 'Everyone left, so the room is closed.' : 'Your friend left, so the room is closed.';
       playAgainTone = 'closed';
     } else if (me?.ready) {
-      playAgain = "You're ready for a rematch. Waiting for your friend...";
+      playAgain = group
+        ? `You're ready for a rematch. Waiting for the others (${readyOthers.length + 1}/${(lobby?.players.length ?? 0)} ready)...`
+        : "You're ready for a rematch. Waiting for your friend...";
     } else if (friendWantsRematch) {
-      playAgain = 'Your friend wants a rematch! Press R to play again.';
+      playAgain = group ? 'Players want a rematch! Press R to play again.' : 'Your friend wants a rematch! Press R to play again.';
       playAgainTone = 'request';
     }
+  } else if (mode === 'party' && roomEnded) {
+    playAgain = 'The room is closed.';
+    playAgainTone = 'closed';
   }
 
   // Buttons under the results. The keys work too.
@@ -96,10 +112,11 @@ export default function Versus() {
             <NavButton hotkey="R" onClick={rematch} disabled={!canRematch} highlight={friendWantsRematch}>
               {me?.ready ? 'Cancel Rematch' : 'Rematch'}
             </NavButton>
+            {canStartNow && <NavButton hotkey="S" onClick={startNow}>Start Now</NavButton>}
             <NavButton hotkey="Q" onClick={playAgainNow}>Custom Game</NavButton>
           </>
         ) : (
-          <NavButton hotkey="Q" onClick={playAgainNow}>Play Again</NavButton>
+          <NavButton hotkey="Q" onClick={playAgainNow}>{mode === 'party' ? 'Play Party' : 'Play Again'}</NavButton>
         )}
       </>
     ) : undefined;
@@ -114,6 +131,10 @@ export default function Versus() {
       countdown={countdown}
       finished={status === 'finished'}
       opponent={opponent}
+      others={others}
+      leftIds={leftIds}
+      profiles={profiles}
+      players={match.players}
       result={result}
       sessionId={sessionId}
       emotes={emotes}
@@ -136,6 +157,14 @@ type RaceProps = {
   countdown: number | null;
   finished: boolean;
   opponent: Progress;
+  /** Progress of every other player, by session id (races with more than two players). */
+  others: Record<string, Progress>;
+  /** Players who left the race (races with more than two players). */
+  leftIds: string[];
+  /** Name and picture of everyone in the room, by session id. */
+  profiles: Record<string, PlayerProfile>;
+  /** Everyone in this race, by session id. */
+  players: string[];
   result: ReturnType<typeof useQuickMatch>['result'];
   sessionId: string | null;
   emotes: Emote[];
@@ -149,7 +178,7 @@ type RaceProps = {
 };
 
 // Split out so the race state (the words and counts) starts fresh with each match.
-function Race({ words, durationMs, racing, startedAt, countdown, finished, opponent, result, sessionId, emotes, chatOpen, textChat, playAgain, playAgainTone, footer }: RaceProps) {
+function Race({ words, durationMs, racing, startedAt, countdown, finished, opponent, others, leftIds, profiles, players, result, sessionId, emotes, chatOpen, textChat, playAgain, playAgainTone, footer }: RaceProps) {
   const race = useVersusRace(words, racing, startedAt, durationMs);
   // After the match one short summary fits the screen. D swaps it for the full
   // breakdown, which scrolls inside its own box, so the page itself never scrolls.
@@ -160,7 +189,10 @@ function Race({ words, durationMs, racing, startedAt, countdown, finished, oppon
   const { revealed, animating } = useMatchEndMorph(rootRef, finished && Boolean(result));
   const summary = finished && Boolean(result) && revealed;
   const myPicture = useMyProfilePicture();
-  const theirProfile = opponentProfile();
+  // With more than two players the race shows a list and the final standings; with two it shows the two cards.
+  const group = players.length > 2;
+  const theirProfile = profileOf(profiles, players.find((id) => id !== sessionId));
+  const totalChars = words.join(' ').length;
   useHotkeys({ d: () => { if (summary) setShowDetails((open) => !open); } });
   // The arrow keys send emotes during the race and on the summary, until the room closes (P43).
   // Not on the Details view, where the arrows are free to scroll.
@@ -186,7 +218,7 @@ function Race({ words, durationMs, racing, startedAt, countdown, finished, oppon
         completedAt: new Date().toISOString(),
       }
     : null;
-  const headline = !result ? '' : result.winner === null ? "It's a draw" : result.winner === sessionId ? 'You win!' : 'Opponent wins';
+  const headline = result ? resultHeadline(result, sessionId, players.length) : '';
 
   const screenFooter = (
     <>
@@ -214,9 +246,9 @@ function Race({ words, durationMs, racing, startedAt, countdown, finished, oppon
   }
 
   return (
-    <ScreenLayout title="Versus" backTo="/multiplayer" footer={screenFooter} background="faded-still" header="gameplay">
+    <ScreenLayout title="Versus" backTo="/multiplayer" footer={screenFooter} background="faded-still" header="gameplay" confirmLeave={racing || countdown !== null}>
       <div className="time-attack" ref={rootRef}>
-        <div className={`tt versus-tt${summary ? ' is-summary' : ''}`}>
+        <div className={`tt versus-tt${summary ? ' is-summary' : ''}${group ? ' is-group' : ''}`}>
           {/* The live row ticks on its own while racing, so the clock doesn't re-render the race. */}
           {racing ? (
             <LiveStats
@@ -236,14 +268,33 @@ function Race({ words, durationMs, racing, startedAt, countdown, finished, oppon
             />
           )}
 
-          {!summary && <WordsDisplay board={race.board} showCursor={racing} />}
+          {!summary && <WordsDisplay board={race.board} showCursor={racing} selected={race.selected} />}
 
-          {!summary && <PlayerProgress words={words} wordResults={opponent.wordResults ?? ''} />}
+          {!summary && !group && <PlayerProgress words={words} wordResults={opponent.wordResults ?? ''} />}
 
           {/* Sidebar: both players' numbers and the chat. */}
           <aside className="versus-side">
-            {!summary && (
+            {!summary && group && (
+              <PlayerList
+                playerIds={players}
+                sessionId={sessionId}
+                profiles={profiles}
+                me={{ typed: race.typed, correct: race.correct, errors: race.errors }}
+                others={others}
+                leftIds={leftIds}
+                racing={racing}
+                startedAt={startedAt}
+                durationMs={durationMs}
+                totalChars={totalChars}
+                official={result ? Object.fromEntries(Object.entries(result.results).map(([id, r]) => [id, { wpm: r.wpm, accuracy: r.accuracy }])) : undefined}
+                winner={result?.winner ?? null}
+              />
+            )}
+            {!summary && !group && (
             <PlayerCards
+              totalChars={totalChars}
+              theirProfile={theirProfile}
+              myProfile={profileOf(profiles, sessionId)}
               racing={racing}
               startedAt={startedAt}
               durationMs={durationMs}
@@ -260,6 +311,7 @@ function Race({ words, durationMs, racing, startedAt, countdown, finished, oppon
                 sessionId={sessionId}
                 active={chatLive}
                 closed={finished && !chatOpen}
+                profiles={profiles}
                 canType={textChat && summary && !showDetails && chatOpen}
                 onSend={sendChat}
               />
@@ -269,7 +321,8 @@ function Race({ words, durationMs, racing, startedAt, countdown, finished, oppon
           {!summary && (
           <p className="tt-hint">
             {countdown !== null && `Starting in ${countdown}...`}
-            {racing && !race.finishedTyping && `Opponent: ${opponent.correct} correct / ${opponent.typed} typed`}
+            {racing && !race.finishedTyping && !group && `${theirProfile.name}: ${opponent.correct} correct / ${opponent.typed} typed`}
+            {racing && !race.finishedTyping && group && `${players.length - leftIds.length} players racing`}
             {racing && race.finishedTyping && 'Finished! Waiting for the results...'}
             {!racing && !finished && countdown === null && 'Waiting for the match to start...'}
           </p>
@@ -283,7 +336,19 @@ function Race({ words, durationMs, racing, startedAt, countdown, finished, oppon
                   {playAgain}
                 </p>
               )}
-              {mine && theirs && (
+              {group && result.ranking && (
+                <RankingList
+                  ranking={result.ranking}
+                  results={result.results}
+                  sessionId={sessionId}
+                  profiles={profiles}
+                  winner={result.winner}
+                  animate={animating}
+                  delayMs={NUMBERS_DELAY_MS}
+                  durationMs={COUNT_MS}
+                />
+              )}
+              {!group && mine && theirs && (
                 <div className="versus-compare" aria-label="Final numbers">
                   <CompareCard side="me" name="You" picture={myPicture} wpm={mine.wpm} accuracy={mine.accuracy} typed={mine.typed}
                     outcome={result.winner === null ? 'draw' : result.winner === sessionId ? 'win' : 'loss'} animate={animating} />
@@ -291,7 +356,9 @@ function Race({ words, durationMs, racing, startedAt, countdown, finished, oppon
                     outcome={result.winner === null ? 'draw' : result.winner === sessionId ? 'loss' : 'win'} animate={animating} />
                 </div>
               )}
-              <div className="versus-wordbank" data-reveal><WordBankBox board={race.board} /></div>
+              {!group && (
+                <div className="versus-wordbank" data-reveal><WordBankBox board={race.board} /></div>
+              )}
               <p className="versus-more" data-reveal>Press D for the full breakdown.</p>
             </div>
           )}

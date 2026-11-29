@@ -14,6 +14,7 @@ export default function Multiplayer() {
   useHotkeys({
     q: () => navigate('/multiplayer/matchmaking'),
     c: () => navigate('/multiplayer/custom'),
+    p: () => navigate('/multiplayer/party'),
     r: () => navigate('/matchhistory'),
     a: () => navigate('/leaderboards'),
   });
@@ -33,6 +34,9 @@ export default function Multiplayer() {
             </MenuButton>
             <MenuButton hotkey="C" to="/multiplayer/custom">
               Custom Game
+            </MenuButton>
+            <MenuButton hotkey="P" to="/multiplayer/party">
+              Party
             </MenuButton>
             <MenuButton hotkey="R" to="/matchhistory">
               Match History

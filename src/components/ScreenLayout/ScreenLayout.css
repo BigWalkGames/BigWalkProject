@@ -103,3 +103,19 @@
 .screen > .swirl-bg {
   z-index: -1;
 }
+
+/* "Leave the match?" question, over the whole screen. */
+.screen__confirm {
+  position: fixed; inset: 0; z-index: 50;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(28, 20, 16, 0.6);
+}
+.screen__confirm-box {
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  padding: 24px 32px; text-align: center;
+  color: var(--color-light); background: var(--color-frame);
+  border: 3px solid var(--color-depth); border-radius: 12px;
+}
+.screen__confirm-title { margin: 0; font-size: 32px; }
+.screen__confirm-text { margin: 0; font-size: 18px; opacity: 0.85; }
+.screen__confirm-buttons { display: flex; gap: 16px; margin-top: 8px; }

@@ -31,6 +31,17 @@ const CUSTOM_OPPONENT_LEFT: Notice = {
   message: 'Your friend left, so the room was closed.',
 };
 
+// A Custom Game with more than two players: everyone else left.
+const CUSTOM_EVERYONE_LEFT: Notice = {
+  title: 'Everyone Left',
+  message: 'Everyone else left, so the room was closed.',
+};
+
+const PARTY_OPPONENT_LEFT: Notice = {
+  title: 'Everyone Left',
+  message: 'The other players left the match.',
+};
+
 /**
  * Use this on every screen that is part of a Quick Match. It gives you the current
  * match state, keeps the match alive while the screen is showing, and sends the
@@ -48,13 +59,18 @@ export function useQuickMatch() {
 
   useEffect(() => {
     if (!state.endReason) return;
+    const group = (state.match?.players.length ?? 0) > 2 || (state.lobby?.maxPlayers ?? 2) > 2;
     const notice =
       state.endReason === 'opponent_left' && state.mode === 'custom'
-        ? CUSTOM_OPPONENT_LEFT
-        : NOTICES[state.endReason];
+        ? group
+          ? CUSTOM_EVERYONE_LEFT
+          : CUSTOM_OPPONENT_LEFT
+        : state.endReason === 'opponent_left' && state.mode === 'party'
+          ? PARTY_OPPONENT_LEFT
+          : NOTICES[state.endReason];
     reset();
     navigate('/', { replace: true, state: { notice } });
-  }, [state.endReason, state.mode, navigate]);
+  }, [state.endReason, state.mode, state.match, state.lobby, navigate]);
 
   return state;
 }

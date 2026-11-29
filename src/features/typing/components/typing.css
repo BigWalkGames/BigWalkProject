@@ -633,3 +633,9 @@
     flex: none;
   }
 }
+
+/* Letters picked with Ctrl/Option+Shift+arrow; Backspace removes them. */
+.tt-letter.is-selected {
+  background: var(--tt-selection, rgba(70, 110, 200, 0.35));
+  border-radius: 2px;
+}

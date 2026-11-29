@@ -130,3 +130,29 @@
 @media (max-width: 700px) {
   .lobby__players { grid-template-columns: 1fr; }
 }
+
+/* Group lobbies: more than two players. */
+.lobby__players--group { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.lobby__players--group .lobby__player { flex-direction: row; align-items: center; gap: 10px; padding: 8px 12px; }
+.lobby__players--group .lobby__player-name { flex: 1; min-width: 0; font-size: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lobby__players--group .lobby__player-state { font-size: 16px; }
+.lobby__player { flex-direction: column; }
+.lobby__host { font-size: 14px; color: var(--color-accent); }
+.lobby__limit { display: flex; align-items: center; gap: 12px; color: var(--color-light); }
+.lobby__limit button {
+  width: 36px; height: 36px; font: inherit; font-size: 22px; line-height: 1;
+  color: var(--color-light); background: var(--color-frame);
+  border: 3px solid var(--color-depth); border-radius: 8px; cursor: pointer;
+}
+.lobby__limit button:disabled { opacity: 0.4; cursor: default; }
+.lobby__player { border-left-width: 8px; border-left-color: var(--player-color, var(--color-depth)); }
+.lobby__player.is-me { border-color: var(--player-color, var(--color-accent)); }
+.lobby__player.is-me.is-ready { border-color: var(--color-positive); }
+.lobby__limit span { color: var(--color-ink); }
+.lobby__players--group .lobby__player-name { text-align: left; }
+/* A player's color and pattern show as a small progress-bar chip (the same look as in the race). */
+.lobby__player .look-chip {
+  display: none; width: 56px; height: 14px; flex: none; box-sizing: border-box;
+  background: var(--player-bar, transparent); border: 2px solid var(--color-ink); border-radius: 7px;
+}
+.lobby__player.has-color .look-chip { display: inline-block; }

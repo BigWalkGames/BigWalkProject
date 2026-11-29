@@ -215,6 +215,11 @@
   min-width: 0;
 }
 
+/* Races with a progress list (more than two players): the words sit in the middle of the screen,
+   between the stats at the top and the hint at the bottom. */
+.versus-tt.is-group > .tt-words { grid-row: 2 / span 2; align-self: center; }
+.versus-tt.is-group > .tt-hint { grid-row: 4; align-self: end; }
+
 @media (max-width: 1099px) {
   .tt.versus-tt { grid-template-columns: minmax(0, 1fr); }
   .versus-tt > .tt-stats,
@@ -226,7 +231,9 @@
   .versus-tt > .tt-stats { grid-row: 1; }
   .versus-tt > .player-progress { grid-row: 2; }
   .versus-tt > .tt-hint { grid-row: 3; }
-  .versus-tt > .tt-words { grid-row: 4; }
+  .versus-tt > .tt-words,
+  .versus-tt.is-group > .tt-words { grid-row: 4; align-self: start; }
+  .versus-tt.is-group > .tt-hint { grid-row: 3; align-self: start; }
   .versus-tt > .versus-side { grid-row: 5; }
   .versus-tt > .versus-results { grid-row: 6; }
 }
@@ -397,3 +404,67 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* Races with more than two players: a compact list while racing, standings at the end. */
+.player-list, .ranking { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.player-row, .ranking__row {
+  display: grid; align-items: center; gap: 4px 12px; padding: 8px 12px;
+  color: var(--color-ink); background: var(--color-light);
+  border: 3px solid var(--color-frame); border-radius: 10px;
+}
+.player-row { grid-template-columns: minmax(0, 1fr) auto; }
+.player-row.is-me, .ranking__row.is-me { border-color: var(--player-color, var(--color-accent)); }
+.player-row.is-left { opacity: 0.5; }
+
+.player-row__who, .ranking__who { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.player-row__name, .ranking__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.player-row__stats, .ranking__numbers { display: flex; gap: 12px; white-space: nowrap; }
+.player-row__stats small { font-size: 0.7em; opacity: 0.7; }
+/* The race bar: a dark track with a bright fill, so how far each player is reads at a glance. */
+.player-row__bar {
+  grid-column: 1 / -1; height: 20px; padding: 3px; box-sizing: border-box;
+  background: var(--color-ink); border: 2px solid var(--color-frame); border-radius: 10px; overflow: hidden;
+}
+.player-row__bar > span {
+  display: block; height: 100%; min-width: 4px; border-radius: 4px;
+  background: var(--color-light); transition: width 0.25s linear;
+}
+/* Everyone's bar is in their own color. */
+.player-row .player-row__bar > span { background: var(--color-light); }
+.player-row.is-me .player-row__bar > span { background: var(--color-accent); }
+.ranking__row { grid-template-columns: 3em minmax(0, 1fr) auto; }
+.ranking__place { font-size: 1.2em; }
+.ranking { max-height: 260px; overflow-y: auto; }
+
+/* ---- Winner, and everyone's color ---- */
+/* The winner's row is filled and outlined, like the winner's card in a 1v1 (no animation). */
+.player-row.is-winner, .ranking__row.is-win {
+  color: var(--color-ink);
+  background: var(--color-accent);
+  border-color: var(--color-ink);
+}
+.player-row.is-winner .player-row__bar, .player-card.is-winner:not(.has-color) .race-bar { background: var(--color-ink); }
+/* A player's color and pattern show on their progress bar: the track holds a dimmed copy of the
+   look and the fill is the look at full strength. */
+.has-color .race-bar,
+.player-row.has-color .player-row__bar {
+  background: linear-gradient(rgba(28, 20, 16, 0.55), rgba(28, 20, 16, 0.55)), var(--player-bar);
+}
+.has-color .race-bar > span,
+.player-row.has-color .player-row__bar > span {
+  background: var(--player-bar);
+  box-shadow: 0 0 0 2px var(--color-ink);
+}
+/* In standings and the lobby the look shows as a small bar chip. */
+.look-chip {
+  display: inline-block; width: 48px; height: 14px; flex: none; box-sizing: border-box;
+  background: var(--player-bar, transparent); border: 2px solid var(--color-ink); border-radius: 7px;
+}
+/* The same bar in a 1v1 card (you: accent, them: light, unless they have a color). */
+.race-bar {
+  flex: 0 0 100%; height: 18px; padding: 2px; box-sizing: border-box;
+  background: var(--color-ink); border: 2px solid var(--color-frame); border-radius: 8px; overflow: hidden;
+}
+.race-bar > span { display: block; height: 100%; min-width: 4px; border-radius: 4px; background: var(--color-light); transition: width 0.25s linear; }
+.player-card.is-me-card:not(.has-color) .race-bar > span { background: var(--color-accent); }
+.player-card.is-winner:not(.has-color) .race-bar > span { background: var(--color-light); }
