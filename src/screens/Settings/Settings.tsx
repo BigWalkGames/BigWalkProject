@@ -21,6 +21,8 @@ import {
   useAccessibilitySettings,
   useSystemPrefersReducedMotion,
 } from '../../features/accessibility/accessibilitySettings';
+import { THEMES } from '../../features/themes/themes';
+import { setTheme, useTheme } from '../../features/themes/themeSettings';
 import './Settings.css';
 
 const CARET_SPEEDS: { value: CaretSpeed; label: string }[] = [
@@ -36,6 +38,7 @@ const TABS: Tab[] = [
   { id: 'emotes', label: 'Emotes' },
   { id: 'gameplay', label: 'Gameplay' },
   { id: 'accessibility', label: 'Accessibility' },
+  { id: 'theme', label: 'Theme' },
 ];
 
 const FONT_PICKERS: { key: keyof FontSettings; label: string }[] = [
@@ -64,6 +67,7 @@ export default function Settings() {
         {tab === 'emotes' && <EmoteSettings />}
         {tab === 'gameplay' && <GameplaySettings />}
         {tab === 'accessibility' && <AccessibilitySettings />}
+        {tab === 'theme' && <ThemeSettings />}
       </div>
     </ScreenLayout>
   );
@@ -236,6 +240,50 @@ function AccessibilitySettings() {
       {systemReducesMotion && !reduceMotion && (
         <p className="settings-note">Your device asks for reduced motion, so animations are already off.</p>
       )}
+    </section>
+  );
+}
+
+/** Color themes (features/themes/themes.ts): one row of 8, picked with a click or the arrow keys. */
+function ThemeSettings() {
+  const active = useTheme();
+  const activeName = THEMES.find((t) => t.id === active)?.name;
+
+  return (
+    <section className="settings-section settings-section--wide" aria-labelledby="settings-theme">
+      <h2 id="settings-theme" className="settings-section__title">Theme</h2>
+      <p className="settings-note">Add more character to your experience.</p>
+
+      <div className="theme-grid" role="radiogroup" aria-labelledby="settings-theme">
+        {THEMES.map(({ id, name, colors }) => (
+          <label key={id} className="theme-tile" title={name}>
+            <input
+              type="radio"
+              name="theme"
+              value={id}
+              checked={active === id}
+              onChange={() => setTheme(id)}
+              aria-label={name}
+            />
+            <span
+              className="theme-tile__preview"
+              aria-hidden="true"
+              style={{
+                '--tile-screen': colors.screen,
+                '--tile-frame': colors.frame,
+                '--tile-light': colors.light,
+                '--tile-accent': colors.accent,
+              } as React.CSSProperties}
+            >
+              <span className="theme-tile__bar" />
+              <span className="theme-tile__row" />
+              <span className="theme-tile__dot" />
+            </span>
+          </label>
+        ))}
+      </div>
+
+      <p className="theme-current" aria-live="polite">{activeName}</p>
     </section>
   );
 }
