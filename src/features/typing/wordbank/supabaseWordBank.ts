@@ -58,31 +58,3 @@ export const supabaseWordBank: WordBankSource = {
     }))
   },
 }
-
-export async function loadWords(): Promise<Word[]> {
-  const rows = []
-  for (let from = 0; ; from += PAGE_SIZE) {
-    const { data, error } = await getSupabase()
-      .from('words')
-      .select('*')
-      .order('rank')
-      .range(from, from + PAGE_SIZE - 1)
-    if (error) throw error
-    rows.push(...data)
-    if (data.length < PAGE_SIZE) break
-  }
-  return rows.map((r) => ({
-    rank: r.rank,
-    word: r.word,
-    length: r.length,
-    letters: r.letters,
-    letterMask: r.letter_mask,
-    hand: r.hand,
-    bigrams: r.bigrams,
-    alternationCount: r.alternation_count,
-    rollCount: r.roll_count,
-    rowJumpCount: r.row_jump_count,
-    sameFingerCount: r.same_finger_count,
-    repeatCount: r.repeat_count,
-  }))
-}

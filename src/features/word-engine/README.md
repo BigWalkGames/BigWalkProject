@@ -48,7 +48,7 @@ Calls marked `// Supabase` are where data enters or leaves the database. Everyth
 import { getWordBank, cleanKeystrokes, updateStats, type Keystroke } from './features/word-engine'
 
 // Once per session
-const words = await loadWords()                         // Supabase: words table (see below)
+const words = await supabaseWordBank.fetchWords(signal) // Supabase: words table (see below)
 
 // Before the match
 const player = await loadPlayer()                       // Supabase: get_player_stats
@@ -78,44 +78,9 @@ The engine never calls Supabase itself. These are the points where gameplay or b
 
 ### Loading the word list (For Brandon and Kevin)
 
-Supabase returns **at most 1,000 rows per request** by default, and the table has 9,048 rows, so page through it. Columns are snake_case in the database and camelCase in `Word`, so map each row.
+`supabaseWordBank.fetchWords` in `src/features/typing/wordbank/supabaseWordBank.ts` loads the list. Supabase returns **at most 1,000 rows per request** by default, and the table has 9,048 rows, so it pages through them. Columns are snake_case in the database and camelCase in `Word`, so it maps each row (`WordRow` → `Word`).
 
-```ts
-import { supabase } from '../lib/supabase'
-import type { Word } from './features/word-engine'
-
-const PAGE_SIZE = 1000
-
-export async function loadWords(): Promise<Word[]> {
-  const rows = []
-  for (let from = 0; ; from += PAGE_SIZE) {
-    const { data, error } = await supabase
-      .from('words')
-      .select('*')
-      .order('rank')                                     // getWordBank requires rank order
-      .range(from, from + PAGE_SIZE - 1)
-    if (error) throw error
-    rows.push(...data)
-    if (data.length < PAGE_SIZE) break
-  }
-  return rows.map((r) => ({
-    rank: r.rank,
-    word: r.word,
-    length: r.length,
-    letters: r.letters,
-    letterMask: r.letter_mask,
-    hand: r.hand,
-    bigrams: r.bigrams,
-    alternationCount: r.alternation_count,
-    rollCount: r.roll_count,
-    rowJumpCount: r.row_jump_count,
-    sameFingerCount: r.same_finger_count,
-    repeatCount: r.repeat_count,
-  }))
-}
-```
-
-- **Load once, then reuse.** The list doesn't change during a session. Keep it in memory instead of fetching before every match.
+- **Load once, then reuse.** The list doesn't change during a session. `loadWordBank` fetches it on first use and keeps it in memory instead of fetching before every match.
 - **Read access:** the table's row-level security policy allows reads by `anon` and `authenticated`, so it works before sign-in.
 - **Keep rank order.** `getWordBank` takes the first `frequencyPool` entries as the common-word pool, so an unsorted list breaks frequency sampling.
 
