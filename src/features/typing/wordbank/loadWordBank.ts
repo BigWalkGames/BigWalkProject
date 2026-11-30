@@ -46,7 +46,8 @@ export async function loadWordBank(
     console.warn(`[wordbank] "${primary.name}" failed; using fallback.`, error)
   }
   rememberWordBank('fallback')
-  return { words: normalizeWords(FALLBACK_WORDS), source: 'fallback' }
+  // The fallback text can repeat words; a bank never should.
+  return { words: [...new Set(normalizeWords(FALLBACK_WORDS))], source: 'fallback' }
 }
 
 /** Lowercases, strips everything except a-z, and drops empty results. */

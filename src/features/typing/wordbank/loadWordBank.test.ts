@@ -145,3 +145,17 @@ describe('word bank for a member', () => {
     expect(weakAfter).toBeGreaterThan(weakCount(firstBank) + 2)
   })
 })
+
+describe('fallback word bank', () => {
+  it('never repeats a word', async () => {
+    const failing: WordBankSource = { name: 'supabase', fetchWords: async () => { throw new Error('offline') } }
+    vi.resetModules()
+    const { loadWordBank } = await import('./loadWordBank')
+
+    const { words: bank, source: used } = await loadWordBank(failing)
+
+    expect(used).toBe('fallback')
+    expect(bank.length).toBeGreaterThan(0)
+    expect(new Set(bank).size).toBe(bank.length)
+  })
+})

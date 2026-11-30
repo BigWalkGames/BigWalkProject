@@ -123,6 +123,18 @@ describe('buildWordBank', () => {
         expect(buildWordBank(words, 30, player())).toMatchObject({ mode: 'cold_start', targeted: [], focusedBigrams: [] })
     })
 
+    it.each([
+        ['targeted', player({ bigramStats: savedBigramStats({ [WEAK_BIGRAM]: { ewmaLatency: 300 } }) })],
+        ['common-only', null],
+    ])('never repeats a word in a %s bank', (_name, saved) => {
+        for (let seed = 1; seed <= 50; seed++) {
+            seedRandom(seed)
+            const bank = buildWordBank(words, 30, saved).words.map((w) => w.word)
+            expect(bank).toHaveLength(30)
+            expect(new Set(bank).size).toBe(bank.length)
+        }
+    })
+
     it('gives getWordBank the same bank', () => {
         const saved = player({ bigramStats: savedBigramStats({ [WEAK_BIGRAM]: { ewmaLatency: 300 } }) })
         const restore = seedRandom(7)
