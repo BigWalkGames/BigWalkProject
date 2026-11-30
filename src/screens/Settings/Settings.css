@@ -292,3 +292,99 @@
     display: none;
   }
 }
+
+/* ---------- Theme tab: one row of 8 preview tiles ---------- */
+.settings-section--wide {
+  max-width: 760px;
+}
+
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.theme-tile {
+  position: relative;
+  display: block;
+  cursor: pointer;
+}
+
+/* the radio itself is hidden; the preview is what you see and click */
+.theme-tile input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* mini screen: the theme's background, a header bar, a light row and an accent dot */
+.theme-tile__preview {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: var(--tile-screen);
+  border: 3px solid var(--color-frame);
+  border-radius: 10px;
+  box-shadow: 0 3px 0 var(--shadow-soft);
+  transition: transform 80ms steps(2), border-color 80ms steps(2);
+}
+
+.theme-tile__bar {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 30%;
+  background: var(--tile-frame);
+}
+
+.theme-tile__row {
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  top: 46%;
+  height: 16%;
+  background: var(--tile-light);
+  border: 2px solid var(--tile-frame);
+  border-radius: 3px;
+}
+
+.theme-tile__dot {
+  position: absolute;
+  right: 12%;
+  bottom: 10%;
+  width: 22%;
+  aspect-ratio: 1;
+  background: var(--tile-accent);
+  border: 2px solid var(--tile-frame);
+  border-radius: 50%;
+}
+
+.theme-tile:hover .theme-tile__preview {
+  border-color: var(--color-accent);
+  transform: translateY(-2px);
+}
+
+/* selected: thick accent ring */
+.theme-tile input:checked + .theme-tile__preview {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-frame), 0 3px 0 var(--shadow-soft);
+}
+
+.theme-tile input:focus-visible + .theme-tile__preview {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 5px;
+}
+
+.theme-current {
+  margin: 4px 0 0;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-tile__preview { transition: none; }
+  .theme-tile:hover .theme-tile__preview { transform: none; }
+}

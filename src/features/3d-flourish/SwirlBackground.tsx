@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { createGrid, gridSize, renderFrame, SWIRL_STYLES, type SwirlVariant } from './swirl'
 import type { SwirlWorkerMessage } from './swirl.worker'
 import { usePrefersReducedMotion } from './usePrefersReducedMotion'
+import { useTheme } from '../themes/themeSettings'
 import './SwirlBackground.css'
 
 /** Design tokens for bands 0-3 (see swirl.ts), with fallbacks. */
@@ -39,6 +40,8 @@ export function SwirlBackground({
   const boxRef = useRef<HTMLDivElement>(null)
   const reducedMotion = usePrefersReducedMotion()
   const moving = animated && !reducedMotion
+  // Picking a color theme (Settings > Theme) redraws the swirl in the new colors.
+  const theme = useTheme()
 
   useEffect(() => {
     const box = boxRef.current
@@ -118,7 +121,7 @@ export function SwirlBackground({
       observer.disconnect()
       canvas.remove()
     }
-  }, [variant, moving])
+  }, [variant, moving, theme])
 
   return <div ref={boxRef} className="swirl-bg" aria-hidden="true" />
 }
