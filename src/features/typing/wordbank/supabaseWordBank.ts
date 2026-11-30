@@ -6,11 +6,28 @@ const WORDS_TABLE = 'words'
 // const WORD_COLUMN = 'word'
 const PAGE_SIZE = 1000
 
+// One row of public.words (db/words/schema.sql). The Supabase client has no
+// generated types, so rows come back untyped; this is what they contain.
+interface WordRow {
+  rank: number
+  word: string
+  length: number
+  letters: string
+  letter_mask: number
+  hand: Word['hand']
+  bigrams: string[]
+  alternation_count: number
+  roll_count: number
+  row_jump_count: number
+  same_finger_count: number
+  repeat_count: number
+}
+
 export const supabaseWordBank: WordBankSource = {
   name: 'supabase',
 
   async fetchWords(signal) {
-    const rows: Record<string, any>[] = []
+    const rows: WordRow[] = []
     for (let from = 0; ; from += PAGE_SIZE) {
       const { data, error } = await getSupabase()
         .from(WORDS_TABLE)
