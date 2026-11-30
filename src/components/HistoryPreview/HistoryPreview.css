@@ -58,7 +58,7 @@
 }
 
 .history-preview__row:nth-child(even) {
-  background: var(--color-place-other);
+  background: var(--color-outline-light); /* same stripes as the History table, follows the theme */
 }
 
 .history-preview__date {
