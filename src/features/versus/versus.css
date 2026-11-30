@@ -32,6 +32,16 @@
 
 .pp-word.is-correct .pp-block { background: var(--color-positive); }
 .pp-word.is-incorrect .pp-block { background: var(--color-negative); }
+/* Colorblind Mode: the strong correct color, so blocks stand out on the gray panel (3:1). */
+:root[data-colorblind] .pp-word.is-correct .pp-block { background: var(--color-positive-bright); }
+/* Mistake marks: missed words' blocks are striped, correct ones stay solid. */
+:root[data-feedback-marks] .pp-word.is-incorrect .pp-block {
+  background-image: repeating-linear-gradient(
+    45deg,
+    rgba(255, 255, 255, 0.6) 0 2px,
+    transparent 2px 4px
+  );
+}
 
 .versus-results {
   order: 5;

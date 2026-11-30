@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { applyColorblindPalette } from './colorblindPalettes';
 
 /**
  * Accessibility tab (P45): Colorblind Mode and Motion Reduction.
@@ -10,15 +11,25 @@ import { useSyncExternalStore } from 'react';
  * Not reset for a new guest on this device: these belong to the person using it, and
  * turning animations back on without warning could hurt someone who needs them off.
  */
+/** Colorblind Mode: off, or the type of colorblindness to pick colors for. */
+export const COLORBLIND_TYPES = ['off', 'protanopia', 'deuteranopia', 'tritanopia'] as const;
+export type ColorblindType = (typeof COLORBLIND_TYPES)[number];
+
 export interface AccessibilitySettings {
-  /** Swap the correct / missed colors (and the heatmap) for a blue / orange pair. */
-  colorblind: boolean;
+  /**
+   * Swaps the correct / missed colors (typing view, heatmap, progress bars, win / loss)
+   * for a pair that type of colorblindness can tell apart. Colors in index.css,
+   * checked against every theme in colorblindColors.test.ts.
+   */
+  colorblind: ColorblindType;
+  /** Marks mistakes with shapes as well as color: underlined missed letters, striped weak keys and missed words. */
+  marks: boolean;
   /** Turn off non-essential animations. The device's own reduce-motion setting does this too. */
   reduceMotion: boolean;
 }
 
 export const ACCESSIBILITY_STORAGE_KEY = 'bigwalk.accessibilitySettings';
-export const DEFAULT_ACCESSIBILITY_SETTINGS: AccessibilitySettings = { colorblind: false, reduceMotion: false };
+export const DEFAULT_ACCESSIBILITY_SETTINGS: AccessibilitySettings = { colorblind: 'off', marks: false, reduceMotion: false };
 
 const SYSTEM_QUERY = '(prefers-reduced-motion: reduce)';
 
@@ -26,9 +37,20 @@ const SYSTEM_QUERY = '(prefers-reduced-motion: reduce)';
 export function cleanAccessibilitySettings(raw: unknown, base: AccessibilitySettings): AccessibilitySettings {
   const saved = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   return {
-    colorblind: typeof saved.colorblind === 'boolean' ? saved.colorblind : base.colorblind,
+    colorblind: cleanColorblind(saved.colorblind, base.colorblind),
+    marks: typeof saved.marks === 'boolean' ? saved.marks : base.marks,
     reduceMotion: typeof saved.reduceMotion === 'boolean' ? saved.reduceMotion : base.reduceMotion,
   };
+}
+
+/**
+ * Colorblind Mode used to be on / off. "On" was the blue / orange pair, now Deuteranopia
+ * (the most common type), so a saved `true` keeps the same colors.
+ */
+function cleanColorblind(value: unknown, base: ColorblindType): ColorblindType {
+  if (value === true) return 'deuteranopia';
+  if (value === false) return 'off';
+  return COLORBLIND_TYPES.includes(value as ColorblindType) ? (value as ColorblindType) : base;
 }
 
 function read(): AccessibilitySettings {
@@ -118,13 +140,17 @@ export function useSystemPrefersReducedMotion(): boolean {
 // ---------------------------------------------------------------- page attributes
 
 /**
- * Marks the page for CSS: `<html data-colorblind>` and `<html data-reduce-motion>`
- * (the latter also when the device asks for reduced motion). Call once at startup.
+ * Marks the page for CSS: `<html data-colorblind="deuteranopia">` (one of the types),
+ * `<html data-feedback-marks>` and `<html data-reduce-motion>` (the last also when the
+ * device asks for reduced motion). Call once at startup.
  */
 export function startAccessibilitySettings() {
   const root = document.documentElement;
   const apply = () => {
-    root.toggleAttribute('data-colorblind', current.colorblind);
+    if (current.colorblind === 'off') root.removeAttribute('data-colorblind');
+    else root.setAttribute('data-colorblind', current.colorblind);
+    applyColorblindPalette(current.colorblind, root);
+    root.toggleAttribute('data-feedback-marks', current.marks);
     root.toggleAttribute('data-reduce-motion', reducedMotionNow());
   };
   apply();
