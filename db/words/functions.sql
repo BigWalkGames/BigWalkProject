@@ -226,3 +226,51 @@ AS $$
     end;
 $$;
 
+-- Function: Get WPM for Skill Based Matchmaking
+CREATE OR REPLACE FUNCTION sbmm_wpm()
+RETURNS NUMERIC 
+LANGUAGE sql
+SECURITY DEFINER 
+AS $$
+    select "Raw WPM"
+    from users.multiplayer_histories_revised
+    where "ID" = auth.uid();
+$$;
+
+-- Function: Set profile pic for user
+CREATE OR REPLACE FUNCTION set_profile_pic(p_profile_pic text)
+RETURNS VOID 
+LANGUAGE plpgsql
+SECURITY DEFINER 
+AS $$
+  begin
+    if auth.uid() is null then
+      raise exception 'not signed in' using errcode = '42501';
+    end if;
+    if coalesce((auth.jwt() ->> 'is_anonymous')::boolean, false) then
+      raise exception 'guests can only use the default profile pic' using errcode = '42501';
+    end if;
+    if not exists (select 1 from users.profile_pics p where p.name = p_profile_pic) then
+      raise exception 'unknown profile pic' using errcode = '22023';
+    end if;
+
+    update users.users
+       set profile_pic = p_profile_pic
+    where account_id = auth.uid();
+
+    if not found then
+      raise exception 'account not found' using errcode = 'P0002';
+    end if;
+  end;
+$$;
+
+-- Function: Get profile pic for user
+CREATE OR REPLACE FUNCTION get_profile_pic()
+RETURNS TEXT 
+LANGUAGE sql 
+SECURITY DEFINER 
+AS $$
+    select u.profile_pic::text
+    from users.users u
+    where u.account_id = auth.uid();
+$$;
