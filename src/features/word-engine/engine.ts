@@ -17,6 +17,13 @@ export interface WordEngineConfig {
     latencyCapMult: number  // × player median latency
     minWordLength: number   // targeted words only
     frequencyPool: number   // top-ranked words for natural sampling
+    gradeSamples: number    // attempts on a bigram before its next review grade
+    passRatio: number       // batch median latency <= this x class latency (and errors in line) -> pass
+    failRatio: number       // batch median latency >= this x class latency -> fail
+    passErrorGap: number    // pass needs smoothed error rate <= class error rate + this
+    failErrorGap: number    // smoothed error rate > class error rate + this -> fail
+    boxIntervals: number[]  // recorded matches between reviews, by box (box 0 = every match)
+    dueFloor: number        // targeting weight of a due bigram that isn't weak, so it still gets reviewed
 }
 
 export const DEFAULT_CONFIG: WordEngineConfig = {
@@ -32,6 +39,13 @@ export const DEFAULT_CONFIG: WordEngineConfig = {
     latencyCapMult: 3,
     minWordLength: 3,
     frequencyPool: 3000,
+    gradeSamples: 5,
+    passRatio: 1.1,
+    failRatio: 1.25,
+    passErrorGap: 0.05,
+    failErrorGap: 0.1,
+    boxIntervals: [1, 2, 4, 8, 16],
+    dueFloor: 0.02,
 }
 
 // ==================================================
@@ -45,11 +59,31 @@ export interface ItemStats {
     errorSamples: number
 }
 
+// Samples since a bigram's last review grade. Latencies come from correctly typed bigrams only.
+// Errors are judged on the bigram's running error rate instead: one typo in a 5-attempt batch
+// would be a 20% error rate and fail it by chance.
+export interface PendingBatch {
+    latencies: number[]
+    attempts: number
+}
+
+// Where a bigram is in its review cycle. Set by its first grade.
+export interface BigramSchedule {
+    box: number                     // 0 to boxIntervals.length - 1
+    dueIn: number                   // recorded matches until it's due; 0 = due now
+    lastPromotedDay: string | null  // player's local date (YYYY-MM-DD) of its last move up a box
+}
+
+export interface BigramStats extends ItemStats {
+    pending?: PendingBatch
+    schedule?: BigramSchedule
+}
+
 export interface PlayerData {
     userId: string,
     netWpm: number,
     netAccuracy: number,
-    bigramStats: Record<string, ItemStats>,
+    bigramStats: Record<string, BigramStats>,
     keyStats: Record<string, ItemStats>,    // error stats only; used for feedback
 }
 
@@ -187,10 +221,18 @@ export function cleanKeystrokes(log: Keystroke[], config = DEFAULT_CONFIG): Clea
 // 1. Update item stats
 // ==================================================
 
-export function updateStats(player: PlayerData, samples: CleanedSamples, config = DEFAULT_CONFIG): PlayerData {
+// Call once per recorded match: it also counts every scheduled bigram one match closer to due.
+// `now` decides the player's local day for the once-per-day promotion limit.
+export function updateStats(
+    player: PlayerData,
+    samples: CleanedSamples,
+    config = DEFAULT_CONFIG,
+    now = new Date(),
+): PlayerData {
     const bigramStats = { ...player.bigramStats }
     const keyStats = { ...player.keyStats }
     const window = config.ewmaWindow
+    const pendingOf = (s: BigramStats): PendingBatch => s.pending ?? { latencies: [], attempts: 0 }
 
     for (const { bigram, key, error } of samples.errors) {
         const value = error ? 1 : 0
@@ -200,14 +242,91 @@ export function updateStats(player: PlayerData, samples: CleanedSamples, config 
             s.errorSamples++
             stats[id] = s
         }
+        if (classifyBigram(bigram)) {
+            const pending = pendingOf(bigramStats[bigram])
+            bigramStats[bigram].pending = { ...pending, attempts: pending.attempts + 1 }
+        }
     }
     for (const { bigram, latencyMs } of samples.latencies) {
-        const s = { ...(bigramStats[bigram] ?? emptyStats()) }
+        const s: BigramStats = { ...(bigramStats[bigram] ?? emptyStats()) }
         s.ewmaLatency = ewma(s.ewmaLatency, s.latencySamples, latencyMs, window)
         s.latencySamples++
+        if (classifyBigram(bigram)) {
+            const pending = pendingOf(s)
+            s.pending = { ...pending, latencies: [...pending.latencies, latencyMs] }
+        }
         bigramStats[bigram] = s
     }
-    return { ...player, bigramStats, keyStats }
+    return scheduleReviews({ ...player, bigramStats, keyStats }, config, now)
+}
+
+// ==================================================
+// 1b. Review schedule (spaced repetition per bigram)
+// ==================================================
+
+type Grade = 'pass' | 'stay' | 'fail'
+
+// Where a bigram's first grade starts from: neutral, so it lands in a struggling box only by failing.
+const START_BOX = 2
+
+// Pass and fail lines are relative to the bigram's class, with a gap between them so a
+// bigram near a line doesn't flip boxes on noise. `latencyMs` is null when unknown.
+function grade(
+    latencyMs: number | null,
+    errorRate: number,
+    base: { latency: number, errorRate: number },
+    config: WordEngineConfig,
+): Grade {
+    if (errorRate > base.errorRate + config.failErrorGap) return 'fail'
+    if (latencyMs !== null && latencyMs >= base.latency * config.failRatio) return 'fail'
+    if (latencyMs !== null && latencyMs <= base.latency * config.passRatio
+        && errorRate <= base.errorRate + config.passErrorGap) return 'pass'
+    return 'stay'
+}
+
+// The bigram's error rate pulled toward its class rate by kConf samples, so a few early
+// attempts can't fail it on one typo (1 error in 8 attempts reads as 5.6%, not 12.5%).
+function smoothedErrorRate(s: ItemStats, classRate: number, config: WordEngineConfig): number {
+    const n = Math.min(s.errorSamples, config.ewmaWindow)
+    return (s.ewmaErrorRate * n + classRate * config.kConf) / (n + config.kConf)
+}
+
+function localDay(date: Date): string {
+    const pad = (n: number) => String(n).padStart(2, '0')
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
+// Counts scheduled bigrams down to due, then grades every bigram with a full batch, on the
+// batch's median latency and the bigram's smoothed running error rate:
+// pass -> up a box (at most once per local day), fail -> down a box, otherwise stay.
+// A first grade starts from the neutral START_BOX. Needs class baselines.
+function scheduleReviews(player: PlayerData, config: WordEngineConfig, now: Date): PlayerData {
+    const baselines = computeBaselines(player, config)
+    const today = localDay(now)
+    const topBox = config.boxIntervals.length - 1
+    const bigramStats = { ...player.bigramStats }
+
+    for (const [bigram, s] of Object.entries(bigramStats)) {
+        let schedule = s.schedule && { ...s.schedule, dueIn: Math.max(0, s.schedule.dueIn - 1) }
+        let pending = s.pending
+        const cls = classifyBigram(bigram)
+
+        if (baselines && cls && pending && pending.attempts >= config.gradeSamples) {
+            const base = baselines[cls]
+            const result = grade(median(pending.latencies), smoothedErrorRate(s, base.errorRate, config), base, config)
+            const box = schedule?.box ?? START_BOX
+            const promote = result === 'pass' && box < topBox && schedule?.lastPromotedDay !== today
+            const next = promote ? box + 1 : result === 'fail' ? Math.max(0, box - 1) : box
+            schedule = {
+                box: next,
+                dueIn: config.boxIntervals[next] - 1,
+                lastPromotedDay: promote ? today : schedule?.lastPromotedDay ?? null,
+            }
+            pending = { latencies: [], attempts: 0 }
+        }
+        if (schedule !== s.schedule || pending !== s.pending) bigramStats[bigram] = { ...s, schedule, pending }
+    }
+    return { ...player, bigramStats }
 }
 
 // ==================================================
@@ -258,6 +377,35 @@ export function bigramWeakness(
     const errorConfidence = s.errorSamples / (s.errorSamples + config.kConf)
 
     return latencyGap * latencyConfidence + config.kErr * errorGap * errorConfidence
+}
+
+// Boxes at or below this are still being practised; above it a due bigram is only reviewed.
+const STRUGGLING_BOX = 1
+
+// How strongly a bigram pulls words into the targeted share of the next bank.
+// Graded bigrams pull only when due. Struggling ones (box 0-1) pull dueFloor plus their
+// weakness, so the weakest win the most slots; passing ones pull just dueFloor, enough to
+// get reviewed without crowding out practice. Ungraded bigrams pull only if their saved
+// stats already fail the review lines, which avoids drilling pairs that are slow by chance.
+export function targetWeight(
+    bigram: string,
+    player: PlayerData,
+    baselines: Baselines,
+    config = DEFAULT_CONFIG,
+): number {
+    const s = player.bigramStats[bigram]
+    const cls = classifyBigram(bigram)
+    if (!s || !cls) return 0
+
+    const weakness = bigramWeakness(bigram, player, baselines, config)
+    if (s.schedule) {
+        if (s.schedule.dueIn > 0) return 0
+        return config.dueFloor + (s.schedule.box <= STRUGGLING_BOX ? weakness : 0)
+    }
+
+    const base = baselines[cls]
+    const latency = s.latencySamples >= config.gradeSamples ? s.ewmaLatency : null
+    return grade(latency, smoothedErrorRate(s, base.errorRate, config), base, config) === 'fail' ? weakness : 0
 }
 
 // ==================================================
@@ -315,7 +463,7 @@ function findFocusedBigrams(
     const wordsByBigram = new Map<string, Set<string>>()
     for (const word of targeted) {
         for (const bigram of word.bigrams) {
-            if (bigramWeakness(bigram, player, baselines, config) <= 0) continue
+            if (targetWeight(bigram, player, baselines, config) <= 0) continue
             if (!wordsByBigram.has(bigram)) wordsByBigram.set(bigram, new Set())
             wordsByBigram.get(bigram)!.add(word.word)
         }
@@ -353,10 +501,10 @@ export function buildWordBank(
 
     let targeted: Word[] = []
     if (mode === 'speed' && player && baselines) {
-        const weakness = (b: string) => bigramWeakness(b, player, baselines, config)
+        const weight = (b: string) => targetWeight(b, player, baselines, config)
         const candidates = words
             .filter((w) => w.length >= config.minWordLength)
-            .map((w) => ({ w, score: scoreWord(w, weakness) }))
+            .map((w) => ({ w, score: scoreWord(w, weight) }))
             .filter((c) => c.score > 0)
         const targetedCount = Math.round(count * config.targetedRatio)
         const fresh = candidates.filter((c) => !recentWords.has(c.w.word))

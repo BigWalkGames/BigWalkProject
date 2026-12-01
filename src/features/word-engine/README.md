@@ -169,7 +169,7 @@ interface PlayerData {
   userId: string                           // Supabase auth user id (uuid)
   netWpm: number                           // all-time average (last match if signed out); engine reads it for mode
   netAccuracy: number                      // all-time average (last match if signed out); engine does not read it
-  bigramStats: Record<string, ItemStats>   // owned by the engine, e.g. { th: {...} }
+  bigramStats: Record<string, BigramStats> // owned by the engine, e.g. { th: {...} }
   keyStats: Record<string, ItemStats>      // owned by the engine, e.g. { e: {...} }
 }
 
@@ -179,7 +179,18 @@ interface ItemStats {
   ewmaErrorRate: number    // smoothed error rate, 0–1
   errorSamples: number
 }
+
+interface BigramStats extends ItemStats {
+  pending?: { latencies: number[], attempts: number }  // samples since the last review grade
+  schedule?: {                                         // set by the first grade (see Review schedule)
+    box: number                     // 0–4
+    dueIn: number                   // recorded matches until due; 0 = due now
+    lastPromotedDay: string | null  // player's local date (YYYY-MM-DD) of the last move up a box
+  }
+}
 ```
+
+Stats saved before the review schedule existed have no `pending` or `schedule`. They work as-is: each bigram joins the schedule at its next full batch.
 
 Treat `bigramStats` and `keyStats` as opaque. Only `updateStats` should write them. Store them as-is (e.g. a `jsonb` column).
 
@@ -220,11 +231,45 @@ In speed mode:
 
 1. Each bigram's **weakness** is how much slower or more error-prone it is than other bigrams of the **same class**. Same-finger bigrams are compared only with same-finger bigrams, so bigrams that are naturally slow aren't flagged forever.
 2. Weakness is scaled by confidence, so bigrams with few samples count less.
-3. Each word's **score** is the average weakness of its bigrams.
+3. Each bigram's **target weight** (`targetWeight`) comes from the [review schedule](#review-schedule): a due bigram that's struggling weighs `dueFloor` + its weakness, a due bigram that's passing weighs just `dueFloor`, and a bigram that isn't due weighs 0. A bigram that hasn't been graded yet weighs its weakness only if its saved stats already fail the review lines. Each word's **score** is the average target weight of its bigrams.
 4. **60%** of the bank (`targetedRatio`) is drawn from words of length ≥ 3, picked at random with higher-scoring words more likely. Words not in `recentWords` are picked first; if too few are left, the rest come from `recentWords`.
 5. The rest is drawn uniformly from the **3,000** most common words (`frequencyPool`).
 
 In cold start and beginner mode, the whole bank comes from step 5.
+
+### Review schedule
+
+Each bigram moves between five boxes, like flash cards. The box sets how often it's due for the targeted share of the bank:
+
+| Box | Due every | Meaning |
+|---|---|---|
+| 0 | match | Failing: practised every match |
+| 1 | 2 matches | Struggling |
+| 2 | 4 matches | Neutral: where a bigram's first grade starts from |
+| 3 | 8 matches | Passing |
+| 4 | 16 matches | Strong: reviewed only now and then |
+
+`updateStats` runs once per recorded match and:
+
+1. Counts every scheduled bigram one match closer to due.
+2. Adds the match's samples to each bigram's pending batch. Latencies come only from correctly typed bigrams.
+3. Grades every bigram whose batch has `gradeSamples` (5) attempts, then empties the batch:
+   - **Pass:** the batch's median latency is at most `passRatio` (1.10) × the class latency, **and** the smoothed error rate is at most the class rate + `passErrorGap` (5 points). Moves up one box, at most once per bigram per local day.
+   - **Fail:** the median latency is at least `failRatio` (1.25) × the class latency, **or** the smoothed error rate is more than the class rate + `failErrorGap` (10 points). Moves down one box.
+   - **Otherwise:** stays in its box.
+4. Sets the graded bigram's next due date from its new box.
+
+Grading needs class baselines, so nothing is graded during cold start. The **smoothed error rate** is the bigram's running error rate pulled toward its class rate by `kConf` (10) samples. Errors use the running rate rather than the batch, because one typo in a 5-attempt batch would read as a 20% error rate.
+
+### Why these values
+
+Chosen 2026-12-01 for P50, from real play data and the simulation in `simulate.ts`.
+
+- **Pass 1.10× / fail 1.25× class latency.** In `word_engine.player_data` (24 players, 838 bigrams with 10+ samples), bigram latency relative to its class was 0.90× at the 25th percentile, 1.00× at the median, 1.11× at the 75th and 1.27× at the 90th. So 74% of bigrams pass and about 12% fail. A pass line at 1.00× would leave half of all normal bigrams stuck between the lines.
+- **Pass +5 / fail +10 error points.** The same data had error rates 4 points above class at the 75th percentile and 8 points at the 90th; 7% were more than 10 points above.
+- **5 attempts per grade.** In `users.match_bigram_statistics`, a bigram is typed once in a typical match, and 2 times (90th percentile 8) per player-day. Five attempts give a usable median without waiting weeks.
+- **One promotion per day.** Half of player-days are a single match (90th percentile about 7). The cap keeps one long session from marking a bigram strong.
+- **Start from box 2, weakness only in boxes 0–1, `dueFloor` 0.02.** In simulation, starting new bigrams in box 1 and weighing every due bigram by its weakness gave the real weak pairs only 16% of the targeting weight: passing bigrams due for review and bigrams with a stray typo took the rest. With these settings, a simulated typist (slow on `ou`, error-prone on `br`, `ce` slow but improving) saw 10.6 weak-pair words in the first 30 of each bank by matches 16–30, against 4.1 before the review schedule and 2.4 with no targeting. `ce` rose to 5.9 per bank while it was slow, then fell to 1.6 once it reached normal speed.
 
 ### Bigram classes
 
@@ -254,6 +299,13 @@ Every function takes an optional `config`. Pass the **same** config to every cal
 | `latencyCapMult` | 3 | ...or slower than 3× the player's median latency |
 | `minWordLength` | 3 | Shortest word allowed in the targeted share |
 | `frequencyPool` | 3000 | Size of the common-word pool |
+| `gradeSamples` | 5 | Attempts on a bigram before its next review grade |
+| `passRatio` | 1.1 | Batch median latency at or below this × class latency (with errors in line) passes |
+| `failRatio` | 1.25 | Batch median latency at or above this × class latency fails |
+| `passErrorGap` | 0.05 | Passing needs a smoothed error rate at most this far above the class rate |
+| `failErrorGap` | 0.1 | A smoothed error rate more than this far above the class rate fails |
+| `boxIntervals` | 1, 2, 4, 8, 16 | Recorded matches between reviews, by box |
+| `dueFloor` | 0.02 | Target weight of a due bigram that's passing, so it still gets reviewed |
 
 These are starting values. Tune them on the test page.
 
@@ -270,7 +322,15 @@ These are starting values. Tune them on the test page.
 
 `pnpm dev`, then open `http://localhost:5173/banktest.html`.
 
-A simulated typist with configurable slow and error-prone bigrams plays matches through the real engine. The page shows the bank adapting, with weak bigrams highlighted. It isn't included in production builds. The simulator (`simulate.ts`) is test-only and isn't exported.
+A simulated typist with configurable slow and error-prone bigrams plays matches through the real engine. The page shows the bank adapting, with weak bigrams highlighted. `vite.config.ts` also ships it with every build, so it's at `/banktest.html` on Vercel previews and production too. The simulator (`simulate.ts`) isn't exported from the engine.
+
+To watch the [review schedule](#review-schedule):
+
+- **Words typed per match** (default 40): only the start of each 200-word bank feeds the stats, like a real 30–60 second match.
+- **Matches per day** (default 3): spreads a run over simulated days, so the once-per-day promotion limit behaves as it would for a real player.
+- **Slow bigrams improve (ms per match)**: each slow bigram loses this much extra latency per match played. Set it to 10 to watch slow bigrams climb boxes and show up less.
+- **Review schedule** settings: the grading lines, `dueFloor` and the box intervals.
+- The **Review schedule** section shows how many bigrams are in each box, each watched bigram's box after every match, and a table of the watched bigrams and every bigram in box 0 or 1 (box, due countdown, pending attempts, latency vs class, error rate, target weight).
 
 ## Console command
 
@@ -282,4 +342,6 @@ In the running app, open Time Attack and run `focusedBigrams()` in the browser c
 - Beginner mode is detected but not implemented.
 - Word transitions (space bigrams) aren't tracked.
 - Stats from a single match are noisy. Expect 50+ matches before targeting is reliable.
+- A rare bigram is typed so seldom that it can take many matches to collect its first 5 attempts and join the review schedule.
+- Review boxes count completed matches, so a player who plays rarely sees a box-4 bigram rarely in calendar time too.
 - Randomness uses `Math.random`, so banks can't be reproduced from a seed.

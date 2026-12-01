@@ -1,12 +1,17 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
     BACKSPACE,
+    DEFAULT_CONFIG,
     buildWordBank,
     cleanKeystrokes,
     classifyBigram,
+    computeBaselines,
     getWordBank,
+    targetWeight,
     updateStats,
     words,
+    type BigramStats,
+    type CleanedSamples,
     type Keystroke,
     type PlayerData,
 } from '.'
@@ -188,7 +193,137 @@ describe('updateStats', () => {
         })
 
         expect(before).toEqual(snapshot)
-        expect(after.bigramStats.th).toEqual({ ewmaLatency: 150, latencySamples: 2, ewmaErrorRate: 0.5, errorSamples: 2 })
+        expect(after.bigramStats.th).toEqual({
+            ewmaLatency: 150, latencySamples: 2, ewmaErrorRate: 0.5, errorSamples: 2,
+            pending: { latencies: [200], attempts: 1 },
+        })
         expect(after.keyStats.h).toEqual({ ewmaLatency: 0, latencySamples: 0, ewmaErrorRate: 1, errorSamples: 1 })
+    })
+})
+
+describe('bigram review schedule', () => {
+    // Every common-pool bigram at 100 ms and 0 errors, so each class baseline is 100 ms / 0%.
+    const BIGRAM = 'th'
+    const DAY_1 = new Date(2026, 11, 1, 10)
+    const DAY_1_LATER = new Date(2026, 11, 1, 20)
+    const DAY_2 = new Date(2026, 11, 2, 10)
+    const { boxIntervals, gradeSamples } = DEFAULT_CONFIG
+
+    const scheduled = (box: number, dueIn = 0, lastPromotedDay: string | null = null): PlayerData =>
+        player({ bigramStats: savedBigramStats({ [BIGRAM]: { schedule: { box, dueIn, lastPromotedDay } } as Partial<BigramStats> }) })
+
+    // One batch for BIGRAM: correct samples at these latencies, plus `errors` missed attempts.
+    function batch(latencies: number[], errors = 0): CleanedSamples {
+        return {
+            errors: Array.from({ length: latencies.length + errors }, (_, i) => ({ bigram: BIGRAM, key: BIGRAM[1], error: i < errors })),
+            latencies: latencies.map((latencyMs) => ({ bigram: BIGRAM, latencyMs })),
+        }
+    }
+    const fast = () => batch(Array(gradeSamples).fill(90))
+    const slow = () => batch(Array(gradeSamples).fill(140))
+    const middling = () => batch(Array(gradeSamples).fill(115))
+    const schedule = (p: PlayerData) => p.bigramStats[BIGRAM].schedule
+
+    it('waits for a full batch before grading', () => {
+        const after = updateStats(player({ bigramStats: savedBigramStats() }), batch(Array(gradeSamples - 1).fill(140)), DEFAULT_CONFIG, DAY_1)
+        expect(schedule(after)).toBeUndefined()
+        expect(after.bigramStats[BIGRAM].pending?.attempts).toBe(gradeSamples - 1)
+    })
+
+    it('grades a first batch from the neutral box 2, so only a failed bigram starts out struggling', () => {
+        const fresh = () => player({ bigramStats: savedBigramStats() })
+        expect(schedule(updateStats(fresh(), fast(), DEFAULT_CONFIG, DAY_1))?.box).toBe(3)
+        expect(schedule(updateStats(fresh(), middling(), DEFAULT_CONFIG, DAY_1))?.box).toBe(2)
+        expect(schedule(updateStats(fresh(), slow(), DEFAULT_CONFIG, DAY_1))?.box).toBe(1)
+    })
+
+    it('moves a fast, clean batch up one box and spaces it out', () => {
+        const after = updateStats(scheduled(2), fast(), DEFAULT_CONFIG, DAY_1)
+        expect(schedule(after)).toEqual({ box: 3, dueIn: boxIntervals[3] - 1, lastPromotedDay: '2026-12-01' })
+        expect(after.bigramStats[BIGRAM].pending).toEqual({ latencies: [], attempts: 0 })
+    })
+
+    it('moves a slow batch down one box and brings it back sooner', () => {
+        expect(schedule(updateStats(scheduled(2), slow(), DEFAULT_CONFIG, DAY_1))).toMatchObject({ box: 1, dueIn: boxIntervals[1] - 1 })
+    })
+
+    it('fails a fast batch when the bigram is still error-prone overall', () => {
+        const errorProne = player({
+            bigramStats: savedBigramStats({ [BIGRAM]: { ewmaErrorRate: 0.3, schedule: { box: 2, dueIn: 0, lastPromotedDay: null } } as Partial<BigramStats> }),
+        })
+        expect(schedule(updateStats(errorProne, fast(), DEFAULT_CONFIG, DAY_1))?.box).toBe(1)
+    })
+
+    it('does not fail a bigram on one early typo', () => {
+        const oneEarlyTypo = player({
+            bigramStats: savedBigramStats({
+                [BIGRAM]: { ewmaErrorRate: 1 / 3, errorSamples: 3, schedule: { box: 2, dueIn: 0, lastPromotedDay: null } } as Partial<BigramStats>,
+            }),
+        })
+        // 1 error in 8 attempts: 12.5% raw, but too few attempts to call it error-prone.
+        expect(schedule(updateStats(oneEarlyTypo, fast(), DEFAULT_CONFIG, DAY_1))?.box).toBe(2)
+    })
+
+    it('does not fail a bigram for one typo in a batch', () => {
+        const oneTypo = batch(Array(gradeSamples - 1).fill(90), 1)
+        expect(schedule(updateStats(scheduled(2), oneTypo, DEFAULT_CONFIG, DAY_1))?.box).toBe(3)
+    })
+
+    it('keeps the box for a batch between the pass and fail lines', () => {
+        expect(schedule(updateStats(scheduled(2), middling(), DEFAULT_CONFIG, DAY_1))?.box).toBe(2)
+    })
+
+    it('never goes below box 0 or above the last box', () => {
+        const top = boxIntervals.length - 1
+        expect(schedule(updateStats(scheduled(0), slow(), DEFAULT_CONFIG, DAY_1))?.box).toBe(0)
+        expect(schedule(updateStats(scheduled(top), fast(), DEFAULT_CONFIG, DAY_1))?.box).toBe(top)
+    })
+
+    it('promotes a bigram at most once per day', () => {
+        const once = updateStats(scheduled(1), fast(), DEFAULT_CONFIG, DAY_1)
+        const sameDay = updateStats(once, fast(), DEFAULT_CONFIG, DAY_1_LATER)
+        const nextDay = updateStats(sameDay, fast(), DEFAULT_CONFIG, DAY_2)
+        expect([schedule(once)?.box, schedule(sameDay)?.box, schedule(nextDay)?.box]).toEqual([2, 2, 3])
+    })
+
+    it('counts down to due by one for every recorded match', () => {
+        let p = scheduled(3, 2)
+        p = updateStats(p, { errors: [], latencies: [] }, DEFAULT_CONFIG, DAY_1)
+        expect(schedule(p)?.dueIn).toBe(1)
+        p = updateStats(p, { errors: [], latencies: [] }, DEFAULT_CONFIG, DAY_1)
+        p = updateStats(p, { errors: [], latencies: [] }, DEFAULT_CONFIG, DAY_1)
+        expect(schedule(p)?.dueIn).toBe(0)
+    })
+
+    it('targets due bigrams and leaves out ones that are not due yet', () => {
+        const weak = (dueIn: number) => player({
+            bigramStats: savedBigramStats({ [WEAK_BIGRAM]: { ewmaLatency: 300, schedule: { box: 0, dueIn, lastPromotedDay: null } } as Partial<BigramStats> }),
+        })
+        expect(buildWordBank(words, 30, weak(0)).targeted.length).toBeGreaterThan(0)
+        expect(buildWordBank(words, 30, weak(1)).targeted).toEqual([])
+    })
+
+    it('targets a due bigram even when it is no longer weak, so it gets reviewed', () => {
+        const strong = player({
+            bigramStats: savedBigramStats({ [WEAK_BIGRAM]: { schedule: { box: 4, dueIn: 0, lastPromotedDay: null } } as Partial<BigramStats> }),
+        })
+        const { targeted } = buildWordBank(words, 30, strong)
+        expect(targeted.length).toBeGreaterThan(0)
+        expect(targeted.every((w) => hasWeakBigram(w.word))).toBe(true)
+    })
+
+    it('weighs a due bigram by its weakness only while it is struggling (box 0 or 1)', () => {
+        const due = (box: number) => player({
+            bigramStats: savedBigramStats({ [WEAK_BIGRAM]: { ewmaLatency: 300, schedule: { box, dueIn: 0, lastPromotedDay: null } } as Partial<BigramStats> }),
+        })
+        const weightIn = (box: number) => targetWeight(WEAK_BIGRAM, due(box), computeBaselines(due(box))!)
+        expect(weightIn(1)).toBeGreaterThan(DEFAULT_CONFIG.dueFloor)
+        expect(weightIn(2)).toBe(DEFAULT_CONFIG.dueFloor)
+    })
+
+    it('targets an ungraded bigram only if its saved stats already fail', () => {
+        const ungraded = (ewmaLatency: number) => player({ bigramStats: savedBigramStats({ [WEAK_BIGRAM]: { ewmaLatency } }) })
+        expect(buildWordBank(words, 30, ungraded(130)).targeted.length).toBeGreaterThan(0)
+        expect(buildWordBank(words, 30, ungraded(115)).targeted).toEqual([])
     })
 })
