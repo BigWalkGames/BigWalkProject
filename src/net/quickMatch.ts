@@ -5,6 +5,7 @@ import type { PlayerProfile } from '../features/versus/groupRace';
 import { getPlayerColor } from '../features/profile/playerColor';
 import { getPlayerPattern } from '../features/profile/playerPattern';
 import { getProfilePicture } from '../features/profile/profilePicture';
+import { MAX_BAND, WIDEN_AFTER_MS, bandsAtDistance, fetchSkillWpm, skillBand } from './skill';
 
 /**
  * Quick Match connection (P15, P16, P17, P18, P19, P21).
@@ -211,7 +212,15 @@ export function reset() {
   setState(initialState);
 }
 
-/** Join the Quick Match queue. Safe to call twice in a row (React dev mode does). */
+/**
+ * Join the Quick Match queue. Safe to call twice in a row (React dev mode does).
+ *
+ * Skill-based matchmaking (P47): the player's effective WPM (from `sbmm_wpm()`) gives a skill band.
+ * The search starts in that band, and every WIDEN_AFTER_MS without an opponent it looks one band
+ * further out: first for a player already waiting there, then by waiting in its own band again.
+ * By the last step it accepts anyone. The server keeps the bands apart (see app.config.ts), and an
+ * older server without bands simply pairs whoever is waiting.
+ */
 export async function startSearch() {
   if (state.status === 'finished') reset();
   if (state.status !== 'idle') return;
@@ -219,21 +228,55 @@ export async function startSearch() {
   const mine = ++searchId;
   setState({ ...initialState, status: 'searching' });
 
-  let joined: ClientRoom;
-  try {
-    joined = await new Client(SERVER_URL).joinOrCreate('quick_match', await joinOptions());
-  } catch {
-    if (mine === searchId) endMatch('connect_failed');
-    return;
-  }
+  const band = skillBand(await fetchSkillWpm());
+  if (mine !== searchId) return;
+  const options = { ...(await joinOptions()), band };
+  if (mine !== searchId) return;
+  const client = new Client(SERVER_URL);
 
-  // The player may have left the screen while we were still connecting.
-  if (mine !== searchId) {
-    void Promise.resolve(joined.leave()).catch(() => {});
-    return;
-  }
+  for (let distance = 0; mine === searchId; distance++) {
+    let joined: ClientRoom | null = null;
+    try {
+      // Someone already waiting in a nearby band? Join them (this never creates a room).
+      for (const nearby of distance === 0 ? [] : bandsAtDistance(band, distance)) {
+        try {
+          joined = await client.join('quick_match', { ...options, band: nearby });
+          break;
+        } catch {
+          // Nobody is waiting in that band.
+        }
+      }
+      // Otherwise wait in the player's own band (joins a waiting room there, or opens one).
+      joined ??= await client.joinOrCreate('quick_match', options);
+    } catch {
+      if (mine === searchId) endMatch('connect_failed');
+      return;
+    }
 
-  attach(joined);
+    // The player may have left the screen while we were still connecting.
+    if (mine !== searchId) {
+      void Promise.resolve(joined.leave()).catch(() => {});
+      return;
+    }
+
+    attach(joined);
+    // Furthest out already: stay until an opponent comes, or the server says nobody did.
+    if (distance >= MAX_BAND) return;
+    if (await waitForOpponent(mine, WIDEN_AFTER_MS)) return;
+
+    // Nobody yet: quietly leave this room and look one band further out.
+    closeRoom();
+  }
+}
+
+/** True when the search is over (an opponent was found, it failed, or it was cancelled); false after `ms` of nothing. */
+async function waitForOpponent(mine: number, ms: number): Promise<boolean> {
+  const until = Date.now() + ms;
+  while (Date.now() < until) {
+    if (mine !== searchId || state.status !== 'searching' || state.match || state.endReason) return true;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  return mine !== searchId || state.status !== 'searching' || Boolean(state.match) || Boolean(state.endReason);
 }
 
 /**
