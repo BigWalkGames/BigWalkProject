@@ -46,7 +46,7 @@ export function PlayerColorPicker({ compact = false }: { compact?: boolean }) {
 
   // In the lobby: just the swatches. On the Account page: a panel like the picture picker's.
   if (compact) {
-    if (!playerColors || !lobby) return null // only Custom Game rooms have colors
+    if (!playerColors || !lobby) return null // only rooms that have colors show the picker
     return (
       <div className="color-picker color-picker--compact" role="group" aria-label="Your color">
         {swatches}

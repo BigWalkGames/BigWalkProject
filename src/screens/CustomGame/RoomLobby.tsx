@@ -195,7 +195,7 @@ export default function RoomLobby({ create = false, party = false }: { create?: 
                   name={mine && group ? (player.name ?? 'You') : label}
                   mine={mine}
                   picture={player.picture ?? profiles[player.id]?.picture ?? null}
-                  color={!party && group ? (player.color ?? null) : null}
+                  color={group ? (player.color ?? null) : null}
                   pattern={player.pattern ?? null}
                   accent={player.accent ?? null}
                   ready={player.ready}
@@ -206,7 +206,7 @@ export default function RoomLobby({ create = false, party = false }: { create?: 
             })}
           </ul>
 
-          {!party && group && <PlayerColorPicker compact />}
+          {group && <PlayerColorPicker compact />}
 
           <p className="lobby__status" role="status">
             {statusText}

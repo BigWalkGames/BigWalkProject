@@ -2,10 +2,9 @@ import { useSyncExternalStore } from 'react'
 import { DEFAULT_ACCENT, PATTERN_EXTRA_COLORS, patternFill } from './playerPattern'
 
 /**
- * The highlight color a player picks for a Custom Game with more than two players. Everyone
+ * The highlight color a player picks for a Custom Game with more than two players, a public Party or a Quick Match. Everyone
  * sees it on that player's row in the lobby, the race and the results, and no two players in
- * a room have the same one (the server hands out a free color if yours is taken). 1v1 games
- * and the public Party have no colors.
+ * a room have the same one (the server hands out a free color if yours is taken). 
  *
  * Keep the ids in step with PLAYER_COLOR_IDS on the server (src/playerProfiles.ts).
  * `hex` is the main color; `ink` is readable text on top of it.
