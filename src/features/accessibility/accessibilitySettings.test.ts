@@ -18,27 +18,36 @@ describe('accessibility settings', () => {
 
   it('starts with both settings off', async () => {
     const store = await freshStore()
-    expect(store.getAccessibilitySettings()).toEqual({ colorblind: false, reduceMotion: false })
+    expect(store.getAccessibilitySettings()).toEqual({ colorblind: 'off', marks: false, reduceMotion: false })
   })
 
   it('keeps both settings after a reload', async () => {
     const store = await freshStore()
-    store.setAccessibilitySettings({ colorblind: true })
+    store.setAccessibilitySettings({ colorblind: 'tritanopia' })
+    store.setAccessibilitySettings({ marks: true })
     store.setAccessibilitySettings({ reduceMotion: true })
 
     const reloaded = await freshStore()
-    expect(reloaded.getAccessibilitySettings()).toEqual({ colorblind: true, reduceMotion: true })
+    expect(reloaded.getAccessibilitySettings()).toEqual({ colorblind: 'tritanopia', marks: true, reduceMotion: true })
   })
 
   it('ignores bad saved data', async () => {
     const { ACCESSIBILITY_STORAGE_KEY } = await freshStore()
-    storage.set(ACCESSIBILITY_STORAGE_KEY, JSON.stringify({ colorblind: 'yes', reduceMotion: true, extra: 1 }))
+    storage.set(ACCESSIBILITY_STORAGE_KEY, JSON.stringify({ colorblind: 'yes', marks: 'on', reduceMotion: true, extra: 1 }))
     const store = await freshStore()
-    expect(store.getAccessibilitySettings()).toEqual({ colorblind: false, reduceMotion: true })
+    expect(store.getAccessibilitySettings()).toEqual({ colorblind: 'off', marks: false, reduceMotion: true })
 
     storage.set(ACCESSIBILITY_STORAGE_KEY, '{not json')
     const again = await freshStore()
-    expect(again.getAccessibilitySettings()).toEqual({ colorblind: false, reduceMotion: false })
+    expect(again.getAccessibilitySettings()).toEqual({ colorblind: 'off', marks: false, reduceMotion: false })
+  })
+
+  it('moves the old on / off Colorblind Mode over: on keeps blue / orange (Deuteranopia)', async () => {
+    const { ACCESSIBILITY_STORAGE_KEY } = await freshStore()
+    storage.set(ACCESSIBILITY_STORAGE_KEY, JSON.stringify({ colorblind: true, reduceMotion: false }))
+    expect((await freshStore()).getAccessibilitySettings().colorblind).toBe('deuteranopia')
+    storage.set(ACCESSIBILITY_STORAGE_KEY, JSON.stringify({ colorblind: false, reduceMotion: false }))
+    expect((await freshStore()).getAccessibilitySettings().colorblind).toBe('off')
   })
 
   it('reduces motion when the setting is on, or the device asks', async () => {

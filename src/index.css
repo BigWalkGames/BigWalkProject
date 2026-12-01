@@ -79,14 +79,9 @@
   --row-gap: 13px;   /* 11-15px between rows on the canvas */
 }
 
-/* Colorblind Mode (P45, Settings > Accessibility): correct / missed become a blue / orange
-   pair that the common kinds of colorblindness can tell apart. Every use of these
-   feedback colors follows: the typing view, the heatmap, progress bars, win / loss rows. */
-:root[data-colorblind] {
-  --color-positive: #6f8fb0;        /* muted blue */
-  --color-positive-bright: #1f6fb2; /* blue */
-  --color-negative: #c75f0a;        /* vermillion */
-}
+/* Colorblind Mode (P45, Settings > Accessibility): the correct / missed colors for each
+   type are in src/features/accessibility/colorblindPalettes.ts (tested against every
+   theme) and put on the page root by startAccessibilitySettings(). */
 
 /* Motion Reduction (P45): set when the setting is on or the device asks for reduced motion.
    Components turn their own animations off; this catches anything left so it ends at once. */

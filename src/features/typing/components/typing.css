@@ -631,3 +631,17 @@
     flex: none;
   }
 }
+
+/* Colorblind Mode: the cursor uses ink, so it is never the same color as correct or
+   missed letters (some themes' accents are blue or orange, like the colorblind pairs). */
+:root[data-colorblind] .tt {
+  --tt-cursor: var(--color-ink);
+}
+
+/* Mistake marks (Settings > Accessibility): missed letters are underlined too, so they
+   show without color. Missed spaces already have their background block. */
+:root[data-feedback-marks] .tt-letter.is-fail:not(.is-space) {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 4px;
+}
