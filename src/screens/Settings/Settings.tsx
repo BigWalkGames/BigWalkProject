@@ -16,7 +16,23 @@ import {
 import { playSound } from '../../features/audio/sound';
 import { FONTS } from '../../features/fonts/fonts';
 import { setFontSettings, useFontSettings, type FontSettings } from '../../features/fonts/fontSettings';
+import {
+  setAccessibilitySettings,
+  useAccessibilitySettings,
+  useSystemPrefersReducedMotion,
+  type ColorblindType,
+} from '../../features/accessibility/accessibilitySettings';
+import { THEMES } from '../../features/themes/themes';
+import { setTheme, useTheme } from '../../features/themes/themeSettings';
 import './Settings.css';
+
+/** Colorblind Mode choices: which pair each type gets is in index.css. */
+const COLORBLIND_OPTIONS: { value: ColorblindType; label: string; note: string }[] = [
+  { value: 'off', label: 'Off', note: 'green / red for correct and missed keys' },
+  { value: 'protanopia', label: 'Protanopia', note: 'red looks dark: blue / amber' },
+  { value: 'deuteranopia', label: 'Deuteranopia', note: 'red and green look alike: blue / orange' },
+  { value: 'tritanopia', label: 'Tritanopia', note: 'blue and yellow look alike: teal / red' },
+];
 
 const CARET_SPEEDS: { value: CaretSpeed; label: string }[] = [
   { value: 'off', label: 'Off (jump)' },
@@ -30,6 +46,8 @@ const TABS: Tab[] = [
   { id: 'audio', label: 'Audio' },
   { id: 'emotes', label: 'Emotes' },
   { id: 'gameplay', label: 'Gameplay' },
+  { id: 'accessibility', label: 'Accessibility' },
+  { id: 'theme', label: 'Theme' },
 ];
 
 const FONT_PICKERS: { key: keyof FontSettings; label: string }[] = [
@@ -57,6 +75,8 @@ export default function Settings() {
         {tab === 'audio' && <AudioSettings />}
         {tab === 'emotes' && <EmoteSettings />}
         {tab === 'gameplay' && <GameplaySettings />}
+        {tab === 'accessibility' && <AccessibilitySettings />}
+        {tab === 'theme' && <ThemeSettings />}
       </div>
     </ScreenLayout>
   );
@@ -189,6 +209,106 @@ function GameplaySettings() {
           </select>
         </label>
       ))}
+    </section>
+  );
+}
+
+/** Colorblind Mode, Mistake marks and Motion Reduction (P45). */
+function AccessibilitySettings() {
+  const { colorblind, marks, reduceMotion } = useAccessibilitySettings();
+  const colorblindNote = COLORBLIND_OPTIONS.find((option) => option.value === colorblind)?.note;
+  const systemReducesMotion = useSystemPrefersReducedMotion();
+
+  return (
+    <section className="settings-section" aria-labelledby="settings-accessibility">
+      <h2 id="settings-accessibility" className="settings-section__title">Accessibility</h2>
+
+      <label className="settings-row">
+        <span>
+          Colorblind Mode
+          {colorblindNote && <span className="settings-row__note"> ({colorblindNote})</span>}
+        </span>
+        <select
+          value={colorblind}
+          onChange={(event) => setAccessibilitySettings({ colorblind: event.target.value as ColorblindType })}
+        >
+          {COLORBLIND_OPTIONS.map(({ value, label }) => (
+            <option key={value} value={value}>{label}</option>
+          ))}
+        </select>
+      </label>
+
+      <label className="settings-row">
+        <span>
+          Mistake marks
+          <span className="settings-row__note"> (underlines missed letters, stripes weak keys and missed words)</span>
+        </span>
+        <input
+          type="checkbox"
+          checked={marks}
+          onChange={(event) => setAccessibilitySettings({ marks: event.target.checked })}
+        />
+      </label>
+
+      <label className="settings-row">
+        <span>
+          Motion Reduction
+          <span className="settings-row__note"> (turns off non-essential animations)</span>
+        </span>
+        <input
+          type="checkbox"
+          checked={reduceMotion}
+          onChange={(event) => setAccessibilitySettings({ reduceMotion: event.target.checked })}
+        />
+      </label>
+
+      {systemReducesMotion && !reduceMotion && (
+        <p className="settings-note">Your device asks for reduced motion, so animations are already off.</p>
+      )}
+    </section>
+  );
+}
+
+/** Color themes (features/themes/themes.ts): one row of 8, picked with a click or the arrow keys. */
+function ThemeSettings() {
+  const active = useTheme();
+  const activeName = THEMES.find((t) => t.id === active)?.name;
+
+  return (
+    <section className="settings-section settings-section--wide" aria-labelledby="settings-theme">
+      <h2 id="settings-theme" className="settings-section__title">Theme</h2>
+      <p className="settings-note">Add more character to your experience.</p>
+
+      <div className="theme-grid" role="radiogroup" aria-labelledby="settings-theme">
+        {THEMES.map(({ id, name, colors }) => (
+          <label key={id} className="theme-tile" title={name}>
+            <input
+              type="radio"
+              name="theme"
+              value={id}
+              checked={active === id}
+              onChange={() => setTheme(id)}
+              aria-label={name}
+            />
+            <span
+              className="theme-tile__preview"
+              aria-hidden="true"
+              style={{
+                '--tile-screen': colors.screen,
+                '--tile-frame': colors.frame,
+                '--tile-light': colors.light,
+                '--tile-accent': colors.accent,
+              } as React.CSSProperties}
+            >
+              <span className="theme-tile__bar" />
+              <span className="theme-tile__row" />
+              <span className="theme-tile__dot" />
+            </span>
+          </label>
+        ))}
+      </div>
+
+      <p className="theme-current" aria-live="polite">{activeName}</p>
     </section>
   );
 }
