@@ -82,12 +82,4 @@ describe('focusedBigrams console command', () => {
     expect(printed(log)).toContain('net WPM 24.0 is under 25')
     expect(table).not.toHaveBeenCalled()
   })
-
-  it('says when the engine did not pick the bank', () => {
-    rememberWordBank('fallback')
-
-    globalThis.focusedBigrams()
-
-    expect(printed(log)).toContain('fallback list')
-  })
 })

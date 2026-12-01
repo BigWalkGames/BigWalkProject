@@ -40,11 +40,21 @@ describe('getWordBank with saved data', () => {
         expect(weakCount(getWordBank(words, 30, saved))).toBeGreaterThanOrEqual(TARGETED_COUNT)
     })
 
-    it('leaves recent words out of the targeted share', () => {
+    it('picks targeted words that were not used recently first', () => {
+        const saved = player({ bigramStats: savedBigramStats({ [WEAK_BIGRAM]: { ewmaLatency: 300 } }) })
+        const weakWords = words.filter((w) => hasWeakBigram(w.word)).map((w) => w.word)
+        const recent = new Set(weakWords.slice(0, weakWords.length - TARGETED_COUNT))
+        const { targeted } = buildWordBank(words, 30, saved, recent)
+        expect(targeted).toHaveLength(TARGETED_COUNT)
+        expect(targeted.filter((w) => recent.has(w.word))).toEqual([])
+    })
+
+    it('tops up the targeted share from recent words when too few others are left', () => {
         const saved = player({ bigramStats: savedBigramStats({ [WEAK_BIGRAM]: { ewmaLatency: 300 } }) })
         const recent = new Set(words.filter((w) => hasWeakBigram(w.word)).map((w) => w.word))
-        const targeted = getWordBank(words, 30, saved, recent).filter((w) => !isCommonWord(w.word))
-        expect(targeted).toEqual([])
+        const { targeted } = buildWordBank(words, 30, saved, recent)
+        expect(targeted).toHaveLength(TARGETED_COUNT)
+        expect(targeted.every((w) => hasWeakBigram(w.word))).toBe(true)
     })
 
     it("doesn't flag a class of bigrams that is slow for everyone", () => {

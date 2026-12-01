@@ -20,7 +20,7 @@ export interface WordEngineConfig {
 }
 
 export const DEFAULT_CONFIG: WordEngineConfig = {
-    bankSize: 30,
+    bankSize: 200,          // words in one match; no word repeats within it
     targetedRatio: 0.6,
     beginnerWpm: 25,
     ewmaWindow: 50,
@@ -338,7 +338,8 @@ function findFocusedBigrams(
     }).sort((a, b) => b.weakness - a.weakness)
 }
 
-// `words` must be sorted by rank. `recentWords` = words shown in the last few matches.
+// `words` must be sorted by rank. `recentWords` = words from the last few banks: targeted
+// words are picked from outside it first, then topped up from it if too few others are left.
 // Beginner mode is not defined yet, so it falls back to frequency sampling like cold start.
 export function buildWordBank(
     words: Word[],
@@ -354,11 +355,15 @@ export function buildWordBank(
     if (mode === 'speed' && player && baselines) {
         const weakness = (b: string) => bigramWeakness(b, player, baselines, config)
         const candidates = words
-            .filter((w) => w.length >= config.minWordLength && !recentWords.has(w.word))
+            .filter((w) => w.length >= config.minWordLength)
             .map((w) => ({ w, score: scoreWord(w, weakness) }))
             .filter((c) => c.score > 0)
         const targetedCount = Math.round(count * config.targetedRatio)
-        targeted = weightedSample(candidates, (c) => c.score, targetedCount).map((c) => c.w)
+        const fresh = candidates.filter((c) => !recentWords.has(c.w.word))
+        const recent = candidates.filter((c) => recentWords.has(c.w.word))
+        const picked = weightedSample(fresh, (c) => c.score, targetedCount)
+        picked.push(...weightedSample(recent, (c) => c.score, targetedCount - picked.length))
+        targeted = picked.map((c) => c.w)
     }
 
     // Fill the rest uniformly from the most frequent words.

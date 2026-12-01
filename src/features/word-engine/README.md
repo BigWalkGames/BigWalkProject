@@ -53,7 +53,7 @@ const words = await supabaseWordBank.fetchWords(signal) // Supabase: words table
 // Before the match
 const player = await loadPlayer()                       // Supabase: get_player_stats
 const recent = loadRecentWords()                        // in memory: Set<string>
-const bank = getWordBank(words, 30, player, recent)
+const bank = getWordBank(words, 200, player, recent)
 
 // During the match
 const log: Keystroke[] = []                             // yours: push one entry per keypress
@@ -83,6 +83,11 @@ The engine never calls Supabase itself. These are the points where gameplay or b
 - **Load once, then reuse.** The list doesn't change during a session. `loadWordBank` fetches it on first use and keeps it in memory instead of fetching before every match.
 - **Read access:** the table's row-level security policy allows reads by `anon` and `authenticated`, so it works before sign-in.
 - **Keep rank order.** `getWordBank` takes the first `frequencyPool` entries as the common-word pool, so an unsorted list breaks frequency sampling.
+- **Fallback.** If Supabase fails, times out or returns no words, `loadWordBank` builds the bank from the copy bundled with the app (`db/words/words.csv`, loaded by `words.ts`). It skips player stats, so the fallback bank is common words only.
+
+### Word list source
+
+Source, changes and license terms: [THIRD_PARTY_NOTICES.md](../../../THIRD_PARTY_NOTICES.md#word-list-google-10000-english).
 
 ### Player stats table (for Ramon)
 
@@ -216,7 +221,7 @@ In speed mode:
 1. Each bigram's **weakness** is how much slower or more error-prone it is than other bigrams of the **same class**. Same-finger bigrams are compared only with same-finger bigrams, so bigrams that are naturally slow aren't flagged forever.
 2. Weakness is scaled by confidence, so bigrams with few samples count less.
 3. Each word's **score** is the average weakness of its bigrams.
-4. **60%** of the bank (`targetedRatio`) is drawn from words of length ≥ 3 that aren't in `recentWords`, picked at random with higher-scoring words more likely.
+4. **60%** of the bank (`targetedRatio`) is drawn from words of length ≥ 3, picked at random with higher-scoring words more likely. Words not in `recentWords` are picked first; if too few are left, the rest come from `recentWords`.
 5. The rest is drawn uniformly from the **3,000** most common words (`frequencyPool`).
 
 In cold start and beginner mode, the whole bank comes from step 5.
@@ -237,7 +242,7 @@ Every function takes an optional `config`. Pass the **same** config to every cal
 
 | Field | Default | Effect |
 |---|---|---|
-| `bankSize` | 30 | Suggested bank size. **Not read by the engine.** Pass it as `count` to `getWordBank`. |
+| `bankSize` | 200 | Words per match. Time Attack shows the bank in order, so no word repeats in a match; 200 covers a 60-second match at 200 WPM. **Not read by the engine.** Pass it as `count` to `getWordBank`. |
 | `targetedRatio` | 0.6 | Share of the bank chosen by weakness |
 | `beginnerWpm` | 25 | Below this `netWpm`, the mode is `beginner` |
 | `ewmaWindow` | 50 | How many recent samples the stats remember |
