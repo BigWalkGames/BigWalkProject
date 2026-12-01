@@ -147,6 +147,36 @@ describe('word bank for a member', () => {
   })
 })
 
+describe('word bank rules', () => {
+  it.each([
+    ['targeted', weakBigramRow],
+    ['common-word', () => playerRow(MEMBER)],
+  ])('never repeats a word in a full %s bank', async (_name, row) => {
+    supabase.current = new FakeSupabase(MEMBER, row())
+    const { loadWordBank } = await freshStore()
+
+    for (let match = 0; match < 5; match++) {
+      const { words: bank, source: used } = await loadWordBank()
+      expect(used).toBe('supabase')
+      expect(bank).toHaveLength(BANK_SIZE)
+      expect(new Set(bank).size).toBe(bank.length)
+    }
+  })
+
+  it('never gives the same bank twice in a row', async () => {
+    supabase.current = new FakeSupabase(MEMBER, weakBigramRow())
+    const { loadWordBank } = await freshStore()
+
+    let previous = (await loadWordBank()).words
+    for (let match = 0; match < 5; match++) {
+      const bank = (await loadWordBank()).words
+      expect(bank).not.toEqual(previous)
+      expect([...bank].sort()).not.toEqual([...previous].sort())
+      previous = bank
+    }
+  })
+})
+
 describe('fallback word bank', () => {
   const failing: WordBankSource = { name: 'supabase', fetchWords: async () => { throw new Error('offline') } }
   const empty: WordBankSource = { name: 'supabase', fetchWords: async () => [] }
