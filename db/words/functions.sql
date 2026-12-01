@@ -232,7 +232,7 @@ RETURNS NUMERIC
 LANGUAGE sql
 SECURITY DEFINER 
 AS $$
-    select "Raw WPM"
+    select "Effective WPM"
     from users.multiplayer_histories_revised
     where "ID" = auth.uid();
 $$;
