@@ -91,6 +91,8 @@ export type Lobby = {
   host?: string | null;
   /** Most players the room takes. */
   maxPlayers?: number;
+  /** Custom Game: a match has already been played in this room. A rematch starts only when everyone is ready. */
+  rematch?: boolean;
   /** Party: how few players it needs before it schedules the race. */
   minPlayers?: number;
   /** Party: seconds until the race starts, as of `receivedAt`. Null while not enough players. */

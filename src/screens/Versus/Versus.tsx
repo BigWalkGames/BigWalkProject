@@ -26,7 +26,7 @@ import { ProfilePicture } from '../../components/ProfilePicture/ProfilePicture';
 import { useMyProfilePicture } from '../../features/profile/useMyProfilePicture';
 import { useHotkeys } from '../../hooks/useHotkeys';
 import { useQuickMatch } from '../../net/useQuickMatch';
-import { getState, isHost, sendChat, setReady, startGame, type Emote, type Progress } from '../../net/quickMatch';
+import { getState, sendChat, setReady, type Emote, type Progress } from '../../net/quickMatch';
 import '../../features/typing/components/typing.css';
 import '../TimeAttack/TimeAttack.css';
 import '../../features/versus/versus.css';
@@ -71,13 +71,8 @@ export default function Versus() {
     const next = mode === 'custom' ? '/multiplayer/custom' : mode === 'party' ? '/multiplayer/party' : '/multiplayer/matchmaking';
     navigate(next, { replace: true });
   };
-  // Custom Game host: start the rematch without waiting for everyone to press Ready.
-  const canStartNow = canRematch && isHost({ lobby, sessionId }) && (lobby?.players.length ?? 0) >= 2;
-  const startNow = () => {
-    if (!canStartNow) return false;
-    startGame();
-  };
-  useHotkeys({ r: rematch, q: playAgainNow, s: startNow });
+  // A rematch starts when everyone has pressed Ready again: not even the host can start it early.
+  useHotkeys({ r: rematch, q: playAgainNow });
 
   if (!match) {
     return <ScreenLayout title="Versus" backTo="/multiplayer" background="faded-still" header="gameplay"><p>Waiting for the match...</p></ScreenLayout>;
@@ -112,7 +107,6 @@ export default function Versus() {
             <NavButton hotkey="R" onClick={rematch} disabled={!canRematch} highlight={friendWantsRematch}>
               {me?.ready ? 'Cancel Rematch' : 'Rematch'}
             </NavButton>
-            {canStartNow && <NavButton hotkey="S" onClick={startNow}>Start Now</NavButton>}
             <NavButton hotkey="Q" onClick={playAgainNow}>Custom Game</NavButton>
           </>
         ) : (

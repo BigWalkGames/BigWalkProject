@@ -156,3 +156,18 @@
   background: var(--player-bar, transparent); border: 2px solid var(--color-ink); border-radius: 7px;
 }
 .lobby__player.has-color .look-chip { display: inline-block; }
+
+/* The name, with the player's look (a small bar) under it. */
+.lobby__player-id { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; }
+.lobby__players--group .lobby__player-id { flex: 1; align-items: flex-start; }
+.lobby__players--group .lobby__player-id .lobby__player-name { flex: none; max-width: 100%; }
+.lobby__player-meta { display: flex; align-items: center; gap: 8px; }
+.lobby__players--group .lobby__player { padding: 5px 12px; }
+.lobby--with-chat .lobby__main { gap: 10px; }
+/* Group lobbies have more rows, so the room code is smaller and the page does not scroll. */
+.lobby--group .lobby__code { font-size: 56px; padding: 6px 24px; }
+.lobby--group .lobby__hint { margin: 0; }
+.lobby--group .lobby__players--group { gap: 6px 10px; }
+.lobby--group .lobby__players--group .lobby__player { padding: 3px 12px; }
+.lobby--group .lobby__label { margin: 0; }
+.lobby--group .lobby__main { gap: 6px; }

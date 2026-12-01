@@ -72,7 +72,9 @@ export default function RoomLobby({ create = false, party = false }: { create?: 
   const maxPlayers = lobby?.maxPlayers ?? 2;
   const group = party || maxPlayers > 2;
   const canReady = !party && others.length > 0;
-  const canStart = !party && host && players.length >= 2;
+  const rematch = Boolean(lobby?.rematch)
+  // The host can start the first match early; a rematch starts when everyone has readied up.
+  const canStart = !party && host && players.length >= 2 && !rematch;
   const canGrow = !party && host && maxPlayers < 8;
   const canShrink = !party && host && maxPlayers > 2 && maxPlayers > players.length;
   const startsIn = party ? secondsLeft(lobby?.startsInSeconds, lobby?.receivedAt, now) : null;
@@ -120,7 +122,11 @@ export default function RoomLobby({ create = false, party = false }: { create?: 
     statusText = 'Waiting for players to join...';
   } else {
     const ready = players.filter((p) => p.ready).length;
-    statusText = host
+    statusText = rematch
+      ? me?.ready
+        ? `${ready}/${players.length} ready. Waiting for everyone to ready up...`
+        : `${ready}/${players.length} ready. Press R to play again.`
+      : host
       ? `${ready}/${players.length} ready. Press S to start now.`
       : me?.ready
         ? `${ready}/${players.length} ready. Waiting for the host...`
@@ -137,7 +143,7 @@ export default function RoomLobby({ create = false, party = false }: { create?: 
             <NavButton hotkey="R" onClick={toggleReady} disabled={!canReady}>
               {me?.ready ? 'Not Ready' : 'Ready'}
             </NavButton>
-            {host && (
+            {host && !rematch && (
               <NavButton hotkey="S" onClick={start} disabled={!canStart}>
                 Start
               </NavButton>
@@ -149,7 +155,7 @@ export default function RoomLobby({ create = false, party = false }: { create?: 
         )
       }
     >
-      <div className="lobby lobby--with-chat">
+      <div className={`lobby lobby--with-chat${group ? ' lobby--group' : ''}`}>
         <div className="lobby__main">
           {party ? (
             <p className="lobby__label">Public party. Anyone can join.</p>
@@ -249,11 +255,15 @@ function PlayerSlot({
   return (
     <li className={`lobby__player${empty ? ' is-empty' : ''}${ready ? ' is-ready' : ''}${mine ? ' is-me' : ''}${!empty && color ? ' has-color' : ''}${!empty && color && pattern ? ' has-pattern' : ''}`} style={empty ? undefined : colorStyle(color, pattern, accent)}>
       {!empty && <ProfilePicture pictureId={picture} size="sm" />}
-      <span className="lobby__player-name">
-        {empty ? 'Empty' : name}
-        {host && <span className="lobby__host"> Host</span>}
+      <span className="lobby__player-id">
+        <span className="lobby__player-name">{empty ? 'Empty' : name}</span>
+        {!empty && (color || host) && (
+          <span className="lobby__player-meta">
+            {color && <span className="look-chip" aria-hidden="true" />}
+            {host && <span className="lobby__host">Host</span>}
+          </span>
+        )}
       </span>
-      {!empty && color && <span className="look-chip" aria-hidden="true" />}
       <span className="lobby__player-state">{empty ? '—' : showReady ? (ready ? 'Ready' : 'Not ready') : ''}</span>
     </li>
   );
