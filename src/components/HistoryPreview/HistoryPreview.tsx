@@ -4,8 +4,8 @@ import { MenuButton } from '../MenuButton/MenuButton';
 import { useMatchHistory } from '../../hooks/useMatchHistory';
 import { usePrefersReducedMotion } from '../../features/3d-flourish/usePrefersReducedMotion';
 
-const SPEED = 30;         // px per second, about one row every 3 s
-const END_PAUSE = 2000;   // ms to wait at the bottom, and back at the top, before moving again
+const SPEED = 30; // px per second, about one row every 3 s
+const END_PAUSE = 2000; // ms to wait at the bottom, and back at the top, before moving again
 
 /**
  * Slowly scrolls `ref` down, pauses at the bottom, goes back to the top and
@@ -18,8 +18,12 @@ function useAutoScroll(ref: RefObject<HTMLElement | null>, enabled: boolean) {
     if (!el || !enabled) return;
 
     let paused = false;
-    const pause = () => { paused = true; };
-    const resume = () => { paused = el.matches(':hover, :focus-within'); };
+    const pause = () => {
+      paused = true;
+    };
+    const resume = () => {
+      paused = el.matches(':hover, :focus-within');
+    };
     el.addEventListener('pointerenter', pause);
     el.addEventListener('pointerleave', resume);
     el.addEventListener('focusin', pause);
@@ -76,7 +80,7 @@ export function HistoryPreview() {
   return (
     <section className="history-preview" aria-label="Recent history">
       <div className="history-preview__header">
-        <MenuButton hotkey="H" to="/history">
+        <MenuButton action="solo.history" to="/history">
           History
         </MenuButton>
       </div>
@@ -86,11 +90,19 @@ export function HistoryPreview() {
       ) : (
         <ol className="history-preview__list" ref={listRef}>
           {entries.map((e, i) => (
-            <li key={e.id} className="history-preview__row" style={{ '--row-i': Math.min(i, 4) } as CSSProperties}>
+            <li
+              key={e.id}
+              className="history-preview__row"
+              style={{ '--row-i': Math.min(i, 4) } as CSSProperties}>
               <span className="history-preview__date">{e.date}</span>
               <span className="history-preview__stats">
-                <span>{e.wpm}<span className="history-preview__unit">wpm</span></span>
-                <span>{e.accuracy}%<span className="history-preview__unit">acc</span></span>
+                <span>
+                  {e.wpm}
+                  <span className="history-preview__unit">wpm</span>
+                </span>
+                <span>
+                  {e.accuracy}%<span className="history-preview__unit">acc</span>
+                </span>
               </span>
             </li>
           ))}
