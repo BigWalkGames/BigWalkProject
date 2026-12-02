@@ -13,11 +13,42 @@ import {
   type WordEngineConfig,
 } from './engine'
 import { DEFAULT_TYPIST, simulateMatch, type SimulatedTypist } from './simulate'
+import { TrendChart } from './TrendChart'
 import { words, type Word } from './words'
 
 const RECENT_MATCHES = 3
 const BOX_COUNT = DEFAULT_CONFIG.boxIntervals.length
 const HISTORY_SHOWN = 40 // matches of box history shown per watched bigram
+const TREND_WINDOW = 5   // matches in the appearances chart's moving average
+const MAX_TREND_SERIES = 8 // the chart has one color per series, eight in all
+const DEMO = { matches: 60, improveMs: 10 }
+
+// One simulated match, for the trend charts: per watched bigram, how many of the typed words
+// contained it, its speed vs its class afterwards (1 = class median) and its box afterwards.
+interface TrendPoint {
+  match: number
+  bigrams: Record<string, { appearances: number, ratio: number | null, box: number | null }>
+}
+
+interface RunSettings {
+  matches: number
+  improveMs: number
+  improving: string[]   // slow bigrams that improve; empty = all of them
+  fromScratch: boolean  // reset the player first
+}
+
+// Trailing moving average over the last `window` values that aren't null.
+function movingAverage(values: (number | null)[], window: number): (number | null)[] {
+  return values.map((v, i) => {
+    if (v === null) return null
+    const recent = values.slice(Math.max(0, i - window + 1), i + 1).filter((x): x is number => x !== null)
+    return recent.reduce((a, b) => a + b, 0) / recent.length
+  })
+}
+
+function parseList(text: string): string[] {
+  return text.split(',').map((s) => s.trim().toLowerCase()).filter((s) => /^[a-z]{2}$/.test(s))
+}
 
 function emptyPlayer(netWpm: number): PlayerData {
   return { userId: '', netWpm, netAccuracy: 1, bigramStats: {}, keyStats: {} }
@@ -132,6 +163,7 @@ function BankTest() {
   const [slowText, setSlowText] = useState(formatBigramMap(DEFAULT_TYPIST.slowBigrams))
   const [errorText, setErrorText] = useState(formatBigramMap(DEFAULT_TYPIST.errorBigrams))
   const [improveMs, setImproveMs] = useState(0)
+  const [improvingText, setImprovingText] = useState('')
   const [wordsTyped, setWordsTyped] = useState(40)
   const [matchesPerDay, setMatchesPerDay] = useState(3)
   const [matchesPerRun, setMatchesPerRun] = useState(30)
@@ -140,8 +172,8 @@ function BankTest() {
   const [matchCount, setMatchCount] = useState(0)
   const [recent, setRecent] = useState<string[][]>([])
   const [startDay, setStartDay] = useState(() => new Date())
-  // Box of each watched bigram after every simulated match (null = not graded yet).
-  const [boxHistory, setBoxHistory] = useState<Record<string, (number | null)[]>>({})
+  // Per-match data on the watched bigrams, for the trend charts and box history.
+  const [trend, setTrend] = useState<TrendPoint[]>([])
   // Word engine output goes here.
   const [bank, setBank] = useState(() => getWordBank(words, DEFAULT_CONFIG.bankSize, null))
 
@@ -166,26 +198,49 @@ function BankTest() {
     return getWordBank(words, config.bankSize, p, recentSet(history), config)
   }
 
-  function simulate() {
-    let p = player
-    let history = recent
-    const boxes = { ...boxHistory }
-    for (let i = 0; i < matchesPerRun; i++) {
-      const n = matchCount + i
-      // Slow bigrams lose `improveMs` of their extra latency per match played, down to normal speed.
-      const slow = Object.fromEntries(Object.entries(slowBigrams).map(([b, ms]) => [b, Math.max(0, ms - improveMs * n)]))
+  function simulate(run: RunSettings) {
+    let p = run.fromScratch ? emptyPlayer(player.netWpm) : player
+    let history = run.fromScratch ? [] : recent
+    const first = run.fromScratch ? 0 : matchCount
+    const start = run.fromScratch ? new Date() : startDay
+    const points = run.fromScratch ? [] : [...trend]
+    for (let i = 0; i < run.matches; i++) {
+      const n = first + i
+      // Improving slow bigrams lose `improveMs` of their extra latency per match played, down to normal speed.
+      const slow = Object.fromEntries(Object.entries(slowBigrams).map(([b, ms]) => {
+        const improves = run.improving.length === 0 || run.improving.includes(b)
+        return [b, improves ? Math.max(0, ms - run.improveMs * n) : ms]
+      }))
       const t = { ...typist, slowBigrams: slow, errorBigrams }
       const matchBank = nextBank(p, history)
       const typed = matchBank.slice(0, wordsTyped)
-      p = updateStats(p, cleanKeystrokes(simulateMatch(typed, t), config), config, matchDate(startDay, n, matchesPerDay))
+      p = updateStats(p, cleanKeystrokes(simulateMatch(typed, t), config), config, matchDate(start, n, matchesPerDay))
       history = [matchBank.map((w) => w.word), ...history].slice(0, RECENT_MATCHES)
-      for (const b of watched) boxes[b] = [...(boxes[b] ?? []), p.bigramStats[b]?.schedule?.box ?? null]
+      const base = computeBaselines(p, config)
+      points.push({
+        match: n + 1,
+        bigrams: Object.fromEntries(watched.map((b) => {
+          const s = p.bigramStats[b]
+          const cls = classifyBigram(b)
+          const ratio = s && cls && base && s.latencySamples > 0 ? s.ewmaLatency / base[cls].latency : null
+          return [b, { appearances: typed.filter((w) => w.word.includes(b)).length, ratio, box: s?.schedule?.box ?? null }]
+        })),
+      })
     }
     setPlayer(p)
     setRecent(history)
-    setBoxHistory(boxes)
-    setMatchCount(matchCount + matchesPerRun)
+    setTrend(points)
+    setStartDay(start)
+    setMatchCount(first + run.matches)
     setBank(nextBank(p, history))
+  }
+
+  // Resets, then plays DEMO.matches matches in which the first slow bigram improves and the rest stay slow.
+  function runDemo() {
+    const improving = Object.keys(slowBigrams).slice(0, 1)
+    setImproveMs(DEMO.improveMs)
+    setImprovingText(improving.join(', '))
+    simulate({ matches: DEMO.matches, improveMs: DEMO.improveMs, improving, fromScratch: true })
   }
 
   function reset() {
@@ -194,7 +249,7 @@ function BankTest() {
     setRecent([])
     setMatchCount(0)
     setStartDay(new Date())
-    setBoxHistory({})
+    setTrend([])
     setBank(nextBank(p, []))
   }
 
@@ -254,6 +309,13 @@ function BankTest() {
     return { counts, ungraded, due, rows }
   }, [player, baselines, config, watched])
 
+  // One line per watched bigram, in watch-list order so each keeps its color between runs.
+  const trendSeries = watched.slice(0, MAX_TREND_SERIES).map((bigram) => ({
+    bigram,
+    appearances: trend.map((pt) => pt.bigrams[bigram]?.appearances ?? null),
+    ratio: trend.map((pt) => pt.bigrams[bigram]?.ratio ?? null),
+  }))
+
   return (
     <main style={{ padding: '24px 16px', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 16 }}>
       <h1 style={{ fontSize: 36, margin: 0 }}>Word Bank Test</h1>
@@ -269,6 +331,7 @@ function BankTest() {
         <NumberField label="Words typed per match" value={wordsTyped} onChange={setWordsTyped} />
         <NumberField label="Matches per day" value={matchesPerDay} onChange={setMatchesPerDay} />
         <NumberField label="Slow bigrams improve (ms per match)" value={improveMs} onChange={setImproveMs} />
+        <TextField label="Improving bigrams (blank = every slow bigram)" value={improvingText} placeholder="ce" onChange={setImprovingText} />
         <TextField label="Slow bigrams (bigram:extra ms)" value={slowText} placeholder="ce:200, ou:150" onChange={setSlowText} />
         <TextField label="Error-prone bigrams (bigram:error rate)" value={errorText} placeholder="br:0.3" onChange={setErrorText} />
       </fieldset>
@@ -294,12 +357,16 @@ function BankTest() {
         <NumberField label="Pass error gap" value={config.passErrorGap} step={0.01} onChange={setConfigField('passErrorGap')} />
         <NumberField label="Fail error gap" value={config.failErrorGap} step={0.01} onChange={setConfigField('failErrorGap')} />
         <NumberField label="Due floor" value={config.dueFloor} step={0.01} onChange={setConfigField('dueFloor')} />
+        <NumberField label="Max targeted run" value={config.maxTargetedRun} onChange={setConfigField('maxTargetedRun')} />
         <TextField label={`Box intervals in matches (${BOX_COUNT} boxes)`} value={intervalsText} placeholder="1, 2, 4, 8, 16" onChange={setIntervals} />
       </fieldset>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'end' }}>
         <NumberField label="Matches per run" value={matchesPerRun} onChange={setMatchesPerRun} />
-        <button type="button" onClick={simulate}>Simulate {matchesPerRun} matches</button>
+        <button type="button" onClick={() => simulate({ matches: matchesPerRun, improveMs, improving: parseList(improvingText), fromScratch: false })}>
+          Simulate {matchesPerRun} matches
+        </button>
+        <button type="button" onClick={runDemo}>Improvement demo ({DEMO.matches} matches)</button>
         <button type="button" onClick={() => setBank(nextBank(player, recent))}>Refresh words</button>
         <button type="button" onClick={reset}>Reset player</button>
       </div>
@@ -323,18 +390,48 @@ function BankTest() {
         {bank.map((w) => <WordChip key={w.rank} word={w} weak={weak} />)}
       </ol>
 
+      {trend.length > 0 && trendSeries.length > 0 && (
+        <section style={{ display: 'flex', flexDirection: 'column', gap: 16, fontSize: 15 }}>
+          <h2 style={{ fontSize: 20, margin: 0 }}>Bigram trends</h2>
+          <p style={{ margin: 0 }}>
+            As a slow bigram gets faster, it crosses the pass line, climbs boxes, and comes due less often, so it shows up in fewer
+            words. Bigrams that stay slow keep showing up. <strong>Improvement demo</strong> runs this from scratch: the first slow
+            bigram gets {DEMO.improveMs} ms faster every match and the others stay slow.
+          </p>
+          <TrendChart
+            title={`Words containing the bigram, among the ${wordsTyped} typed each match (${TREND_WINDOW}-match average), by match`}
+            xs={trend.map((pt) => pt.match)}
+            series={trendSeries.map((s) => ({ name: s.bigram, values: movingAverage(s.appearances, TREND_WINDOW), raw: s.appearances }))}
+            format={(v) => v.toFixed(1)}
+            yMin={0}
+            rawLabel="this match"
+          />
+          <TrendChart
+            title="Speed vs its class after each match (1.00 = class median; higher = slower), by match"
+            xs={trend.map((pt) => pt.match)}
+            series={trendSeries.map((s) => ({ name: s.bigram, values: s.ratio }))}
+            format={(v) => v.toFixed(2)}
+            yMin={0.8}
+            refLines={[
+              { y: config.passRatio, label: `pass line ${config.passRatio.toFixed(2)}` },
+              { y: config.failRatio, label: `fail line ${config.failRatio.toFixed(2)}` },
+            ]}
+          />
+        </section>
+      )}
+
       <section style={{ fontSize: 15 }}>
         <h2 style={{ fontSize: 20, margin: '0 0 8px' }}>Review schedule</h2>
         <p style={{ margin: '0 0 8px', fontFamily: 'var(--mono)' }}>
           {schedule.counts.map((c, box) => `box ${box} (every ${config.boxIntervals[box] ?? '?'}): ${c}`).join(' · ')}
           {' · '}ungraded: {schedule.ungraded} · due now: {schedule.due}
         </p>
-        {watched.length > 0 && matchCount > 0 && (
+        {watched.length > 0 && trend.length > 0 && (
           <div style={{ margin: '0 0 8px', fontFamily: 'var(--mono)' }}>
             <div>Box after each match, last {HISTORY_SHOWN} (· = not graded yet):</div>
             {watched.map((b) => (
               <div key={b}>
-                {b}: {(boxHistory[b] ?? []).slice(-HISTORY_SHOWN).map((x) => x ?? '·').join('')}
+                {b}: {trend.slice(-HISTORY_SHOWN).map((pt) => pt.bigrams[b]?.box ?? '·').join('')}
               </div>
             ))}
           </div>

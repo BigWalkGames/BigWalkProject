@@ -150,6 +150,40 @@ describe('buildWordBank', () => {
         }
     })
 
+    // Longest stretch of consecutive words from `targeted` in the bank's order.
+    const longestTargetedRun = (bank: { word: string }[], targeted: { word: string }[]) => {
+        const ids = new Set(targeted.map((w) => w.word))
+        let longest = 0
+        let run = 0
+        for (const w of bank) {
+            run = ids.has(w.word) ? run + 1 : 0
+            longest = Math.max(longest, run)
+        }
+        return longest
+    }
+
+    it('never puts more than maxTargetedRun targeted words in a row', () => {
+        const saved = player({ bigramStats: savedBigramStats({ [WEAK_BIGRAM]: { ewmaLatency: 300 } }) })
+        for (let seed = 1; seed <= 50; seed++) {
+            seedRandom(seed)
+            const { words: bank, targeted } = buildWordBank(words, 200, saved)
+            expect(targeted.length).toBeGreaterThan(0)
+            expect(longestTargetedRun(bank, targeted)).toBeLessThanOrEqual(DEFAULT_CONFIG.maxTargetedRun)
+        }
+    })
+
+    it('keeps runs as short as the counts allow when common words run short', () => {
+        const saved = player({ bigramStats: savedBigramStats({ [WEAK_BIGRAM]: { ewmaLatency: 300 } }) })
+        const config = { ...DEFAULT_CONFIG, targetedRatio: 0.9 }  // 27 targeted, 3 common: 4 gaps
+        for (let seed = 1; seed <= 20; seed++) {
+            seedRandom(seed)
+            const { words: bank, targeted, natural } = buildWordBank(words, 30, saved, new Set(), config)
+            expect(bank).toHaveLength(30)
+            expect(new Set(bank)).toEqual(new Set([...targeted, ...natural]))
+            expect(longestTargetedRun(bank, targeted)).toBeLessThanOrEqual(Math.ceil(targeted.length / (natural.length + 1)))
+        }
+    })
+
     it('gives getWordBank the same bank', () => {
         const saved = player({ bigramStats: savedBigramStats({ [WEAK_BIGRAM]: { ewmaLatency: 300 } }) })
         const restore = seedRandom(7)

@@ -106,7 +106,7 @@ Stats live in `word_engine.player_data`, one row per player. Clients have no dir
 
 | Method | Parameters | Returns | Description |
 |---|---|---|---|
-| `getWordBank` | `words: Word[]` (sorted by rank), `count: number`, `player: PlayerData \| null = null`, `recentWords: ReadonlySet<string> = new Set()`, `config = DEFAULT_CONFIG` | `Word[]` | Builds the next match's word bank. With no player or too little data, returns common words only. Output is shuffled and has no duplicates. |
+| `getWordBank` | `words: Word[]` (sorted by rank), `count: number`, `player: PlayerData \| null = null`, `recentWords: ReadonlySet<string> = new Set()`, `config = DEFAULT_CONFIG` | `Word[]` | Builds the next match's word bank. With no player or too little data, returns common words only. Output has no duplicates and is in play order, with targeted words in runs of at most `maxTargetedRun`. |
 | `cleanKeystrokes` | `log: Keystroke[]`, `config = DEFAULT_CONFIG` | `CleanedSamples` | Filters one match's raw keystrokes into usable samples. Drops backspaces, retypes, word starts, spaces, errors that follow another error, and long pauses. |
 | `updateStats` | `player: PlayerData`, `samples: CleanedSamples`, `config = DEFAULT_CONFIG` | `PlayerData` | Folds a match's samples into the player's per-bigram and per-key stats. Returns a new object. `netWpm` and `netAccuracy` are left unchanged. |
 | `buildWordBank` | Same as `getWordBank` | `BuiltWordBank` | The same bank plus how it was built: `targeted` and `natural` words, `mode`, `netWpm`, and `focusedBigrams`. |
@@ -234,6 +234,7 @@ In speed mode:
 3. Each bigram's **target weight** (`targetWeight`) comes from the [review schedule](#review-schedule): a due bigram that's struggling weighs `dueFloor` + its weakness, a due bigram that's passing weighs just `dueFloor`, and a bigram that isn't due weighs 0. A bigram that hasn't been graded yet weighs its weakness only if its saved stats already fail the review lines. Each word's **score** is the average target weight of its bigrams.
 4. **60%** of the bank (`targetedRatio`) is drawn from words of length ≥ 3, picked at random with higher-scoring words more likely. Words not in `recentWords` are picked first; if too few are left, the rest come from `recentWords`.
 5. The rest is drawn uniformly from the **3,000** most common words (`frequencyPool`).
+6. The bank is put in play order: the common words, shuffled, divide the shuffled targeted words into runs of at most **2** (`maxTargetedRun`), placed at random. Players get the same amount of practice without a long stretch of hard words. If there are too few common words for that (a very high `targetedRatio`), runs are as short as the counts allow.
 
 In cold start and beginner mode, the whole bank comes from step 5.
 
@@ -306,6 +307,7 @@ Every function takes an optional `config`. Pass the **same** config to every cal
 | `failErrorGap` | 0.1 | A smoothed error rate more than this far above the class rate fails |
 | `boxIntervals` | 1, 2, 4, 8, 16 | Recorded matches between reviews, by box |
 | `dueFloor` | 0.02 | Target weight of a due bigram that's passing, so it still gets reviewed |
+| `maxTargetedRun` | 2 | Most targeted words in a row before a common word breaks them up |
 
 These are starting values. Tune them on the test page.
 
@@ -329,6 +331,9 @@ To watch the [review schedule](#review-schedule):
 - **Words typed per match** (default 40): only the start of each 200-word bank feeds the stats, like a real 30–60 second match.
 - **Matches per day** (default 3): spreads a run over simulated days, so the once-per-day promotion limit behaves as it would for a real player.
 - **Slow bigrams improve (ms per match)**: each slow bigram loses this much extra latency per match played. Set it to 10 to watch slow bigrams climb boxes and show up less.
+- **Improving bigrams**: limits that improvement to the listed slow bigrams (blank = all of them), so you can compare one that improves with one that doesn't.
+- **Improvement demo**: resets the player and plays 60 matches in which the first slow bigram gets 10 ms faster every match and the rest stay slow.
+- The **Bigram trends** charts plot, per watched bigram, how many of the typed words contain it each match (5-match average) and its speed vs its class, with the pass and fail lines. In the demo the improving bigram rises while it's slow, then falls away once it crosses the pass line; a bigram that stays slow keeps showing up. Each chart has a data table.
 - **Review schedule** settings: the grading lines, `dueFloor` and the box intervals.
 - The **Review schedule** section shows how many bigrams are in each box, each watched bigram's box after every match, and a table of the watched bigrams and every bigram in box 0 or 1 (box, due countdown, pending attempts, latency vs class, error rate, target weight).
 

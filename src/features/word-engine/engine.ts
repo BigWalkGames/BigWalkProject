@@ -24,6 +24,7 @@ export interface WordEngineConfig {
     failErrorGap: number    // smoothed error rate > class error rate + this -> fail
     boxIntervals: number[]  // recorded matches between reviews, by box (box 0 = every match)
     dueFloor: number        // targeting weight of a due bigram that isn't weak, so it still gets reviewed
+    maxTargetedRun: number  // most targeted words in a row before a common word breaks them up
 }
 
 export const DEFAULT_CONFIG: WordEngineConfig = {
@@ -46,6 +47,7 @@ export const DEFAULT_CONFIG: WordEngineConfig = {
     failErrorGap: 0.1,
     boxIntervals: [1, 2, 4, 8, 16],
     dueFloor: 0.02,
+    maxTargetedRun: 2,
 }
 
 // ==================================================
@@ -149,6 +151,29 @@ function shuffle<T>(items: T[]): T[] {
         ;[result[i], result[j]] = [result[j], result[i]]
     }
     return result
+}
+
+// Orders a bank so at most `maxRun` targeted words come in a row: the common words divide
+// the targeted ones into short runs placed at random. With too few common words for that,
+// runs are as short as the counts allow.
+function interleave(targeted: Word[], natural: Word[], maxRun: number): Word[] {
+    const gaps = natural.length + 1
+    const limit = Math.max(1, maxRun, Math.ceil(targeted.length / gaps))
+    const sizes = new Array<number>(gaps).fill(0)
+    for (let i = 0; i < targeted.length; i++) {
+        const open = sizes.flatMap((size, gap) => (size < limit ? [gap] : []))
+        sizes[open[Math.floor(Math.random() * open.length)]]++
+    }
+    const t = shuffle(targeted)
+    const n = shuffle(natural)
+    const ordered: Word[] = []
+    let next = 0
+    sizes.forEach((size, gap) => {
+        ordered.push(...t.slice(next, next + size))
+        next += size
+        if (gap < n.length) ordered.push(n[gap])
+    })
+    return ordered
 }
 
 // Weighted sampling without replacement (Efraimidis–Spirakis): key = u^(1/w), take the top `count`.
@@ -446,7 +471,7 @@ export interface FocusedBigram {
 }
 
 export interface BuiltWordBank {
-    words: Word[]       // the bank, shuffled
+    words: Word[]       // the bank in play order: targeted words in runs of at most maxTargetedRun
     targeted: Word[]    // picked by weakness
     natural: Word[]     // picked at random from the most frequent words
     mode: Mode
@@ -520,7 +545,7 @@ export function buildWordBank(
     const natural = shuffle(pool).slice(0, count - targeted.length)
 
     return {
-        words: shuffle([...targeted, ...natural]),
+        words: interleave(targeted, natural, config.maxTargetedRun),
         targeted,
         natural,
         mode,
