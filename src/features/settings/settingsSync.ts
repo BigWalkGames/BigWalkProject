@@ -11,13 +11,19 @@ import {
   loadDefaultEmoteSlots,
   onEmoteSlotsEdited,
 } from '../versus/emoteSettings';
+import {
+  applyRemoteKeybinds,
+  getKeybinds,
+  loadDefaultKeybinds,
+  onKeybindsEdited,
+} from '../keybinds/keybinds';
 import { DEFAULT_AUDIO_SETTINGS, setAudioSettings } from '../audio/audioSettings';
 
 /**
  * Keeps typing and emote settings on the player's account.
  * Audio settings are deliberately left out: they stay on this device.
  */
-type Prefs = { typing?: unknown; emotes?: unknown };
+type Prefs = { typing?: unknown; emotes?: unknown; keybinds?: unknown };
 type Section = keyof Prefs;
 
 const SAVE_DELAY_MS = 600;
@@ -58,6 +64,7 @@ function startGuest(guestId: string) {
   if (owner !== null) {
     loadDefaultTypingSettings();
     loadDefaultEmoteSlots();
+    loadDefaultKeybinds();
     setAudioSettings(DEFAULT_AUDIO_SETTINGS);
   }
   writeOwner(guestId);
@@ -101,10 +108,12 @@ async function load(id: string) {
   // A section edited while loading keeps the new local value.
   if (prefs.typing && !pending.typing) applyRemoteTypingSettings(prefs.typing);
   if (prefs.emotes && !pending.emotes) applyRemoteEmoteSlots(prefs.emotes);
+  if (prefs.keybinds && !pending.keybinds) applyRemoteKeybinds(prefs.keybinds);
 
   // Upload sections the account doesn't have yet: a first sign-in, or a section added since.
   if (!prefs.typing) pending.typing ??= getTypingSettings();
   if (!prefs.emotes) pending.emotes ??= getEmoteSlots();
+  if (!prefs.keybinds) pending.keybinds ??= getKeybinds();
 
   loaded = true;
   await flush();
@@ -114,6 +123,7 @@ async function load(id: string) {
 export function startSettingsSync() {
   onTypingSettingsEdited((settings) => queue('typing', settings));
   onEmoteSlotsEdited((slots) => queue('emotes', slots));
+  onKeybindsEdited((binds) => queue('keybinds', binds));
 
   let supabase;
   try {

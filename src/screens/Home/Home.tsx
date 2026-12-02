@@ -4,7 +4,7 @@ import { KeyCap } from '../../components/KeyCap/KeyCap';
 import { NavButton } from '../../components/NavButton/NavButton';
 import { NoticeScreen } from '../../components/StateMessage/NoticeScreen';
 import type { Notice } from '../../net/useQuickMatch';
-import { useHotkeys } from '../../hooks/useHotkeys';
+import { useActionHotkeys } from '../../hooks/useActionHotKeys';
 import { useKeyChord } from '../../hooks/useKeyChord';
 import { useKeysDown } from '../../hooks/useKeysDown';
 import soloIcon from '../../assets/soloicon.png';
@@ -38,15 +38,13 @@ export default function Home() {
 
   const { user, isGuest } = useAuth();
 
-  const playerName = isGuest
-    ? 'Guest'
-    : (user?.user_metadata?.username as string | undefined);
+  const playerName = isGuest ? 'Guest' : (user?.user_metadata?.username as string | undefined);
 
-  useHotkeys({
-    s: () => navigate('/solo'),
-    w: () => navigate('/multiplayer'),
-    e: () => navigate('/account'),
-    r: () => navigate('/settings'),
+  useActionHotkeys({
+    'home.solo': () => navigate('/solo'),
+    'home.multiplayer': () => navigate('/multiplayer'),
+    'home.account': () => navigate('/account'),
+    'home.settings': () => navigate('/settings'),
   });
 
   const chordTimer = useRef<number | undefined>(undefined);
@@ -63,7 +61,9 @@ export default function Home() {
       {asHeading ? (
         <h1 className="home__title">B!GWALK</h1>
       ) : (
-        <div className="home__title" aria-hidden="true">B!GWALK</div>
+        <div className="home__title" aria-hidden="true">
+          B!GWALK
+        </div>
       )}
       <div className="home__keys">
         <KeyCap label="F" pressed={keysDown.has('f')} />
@@ -96,25 +96,25 @@ export default function Home() {
       <nav className="home__nav" aria-label="Main">
         <NavButton
           to="/solo"
-          hotkey="S"
+          action="home.solo"
           icon={{ normal: soloIcon, pressed: soloIconPressed }}>
           Solo
         </NavButton>
         <NavButton
           to="/multiplayer"
-          hotkey="W"
+          action="home.multiplayer"
           icon={{ normal: multiplayerIcon, pressed: multiplayerIconPressed }}>
           Multiplayer
         </NavButton>
         <NavButton
           to="/account"
-          hotkey="E"
+          action="home.account"
           icon={{ normal: accountIcon, pressed: accountIconPressed }}>
           Account
         </NavButton>
         <NavButton
           to="/settings"
-          hotkey="R"
+          action="home.settings"
           icon={{ normal: gearIcon, pressed: gearIconPressed }}>
           Settings
         </NavButton>
