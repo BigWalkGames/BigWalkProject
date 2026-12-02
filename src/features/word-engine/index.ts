@@ -2,6 +2,7 @@
 export {
     BACKSPACE,
     DEFAULT_CONFIG,
+    buildSharedWordBank,
     buildWordBank,
     classifyBigram,
     cleanKeystrokes,
@@ -26,6 +27,7 @@ export type {
     PendingBatch,
     PlayerData,
     PlayerFeedback,
+    SharedWordBank,
     WordEngineConfig,
 } from './engine'
 export { words } from './words'

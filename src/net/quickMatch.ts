@@ -36,6 +36,23 @@ export type MatchFound = {
   words: string[];
   countdownSeconds: number;
   durationSeconds: number;
+  /** P49 testing: how the word bank was built. Only sent by a server with WORD_BANK_DEBUG=true. */
+  wordBank?: WordBankDebug;
+};
+
+/** A bigram and its target weight: how strongly it pulled words into the bank. */
+export type BigramTarget = { bigram: string; weight: number };
+
+/** How the server built a Quick Match word bank from both players' weak bigrams (P49). */
+export type WordBankDebug = {
+  /** "placeholder": the server had no word list, so nothing was targeted. */
+  source: 'engine' | 'placeholder';
+  /** Per session id. Only a player in "speed" mode adds bigrams; "no_data" means no stats were read. */
+  players: Record<string, { mode: 'speed' | 'cold_start' | 'beginner' | 'no_data'; bigrams: BigramTarget[] }>;
+  /** The players' mean weight per bigram: what the bank was built from. */
+  averaged: BigramTarget[];
+  /** Words picked by the averaged weights; the rest of the bank is common words. */
+  targeted: string[];
 };
 
 /** wordResults: one letter per completed word, "g" no mistakes, "r" had a mistake. */

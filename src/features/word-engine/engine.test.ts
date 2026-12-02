@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import {
     BACKSPACE,
     DEFAULT_CONFIG,
+    buildSharedWordBank,
     buildWordBank,
     cleanKeystrokes,
     classifyBigram,
@@ -191,6 +192,95 @@ describe('buildWordBank', () => {
         restore()
         seedRandom(7)
         expect(getWordBank(words, 30, saved)).toEqual(built)
+    })
+})
+
+describe('buildSharedWordBank', () => {
+    // A second weak bigram whose words almost never contain WEAK_BIGRAM (1 of 169).
+    const OTHER_BIGRAM = 'pl'
+    const hasOther = (word: string) => word.includes(OTHER_BIGRAM)
+    const slow = (...bigrams: string[]) =>
+        savedBigramStats(Object.fromEntries(bigrams.map((b) => [b, { ewmaLatency: 300 }])))
+    const countIn = (bank: { word: string }[], has: (word: string) => boolean) =>
+        bank.filter((w) => has(w.word)).length
+
+    it('targets both players weak bigrams when they differ', () => {
+        const a = player({ userId: 'a', bigramStats: slow(WEAK_BIGRAM) })
+        const b = player({ userId: 'b', bigramStats: slow(OTHER_BIGRAM) })
+        const { targeted } = buildSharedWordBank(words, 100, [a, b])
+        expect(targeted).toHaveLength(60)
+        expect(targeted.every((w) => hasWeakBigram(w.word) || hasOther(w.word))).toBe(true)
+        expect(countIn(targeted, hasWeakBigram)).toBeGreaterThanOrEqual(20)
+        expect(countIn(targeted, hasOther)).toBeGreaterThanOrEqual(20)
+    })
+
+    it('favors a bigram both players miss over one only one player misses', () => {
+        const a = player({ userId: 'a', bigramStats: slow(WEAK_BIGRAM, OTHER_BIGRAM) })
+        const b = player({ userId: 'b', bigramStats: slow(WEAK_BIGRAM) })
+        let shared = 0
+        let single = 0
+        for (let seed = 1; seed <= 20; seed++) {
+            seedRandom(seed)
+            const { targeted } = buildSharedWordBank(words, 100, [a, b])
+            shared += countIn(targeted, hasWeakBigram)
+            single += countIn(targeted, hasOther)
+        }
+        expect(single).toBeGreaterThan(0)
+        expect(shared).toBeGreaterThan(single * 1.5)
+    })
+
+    it('gives the same targeting whichever order the players are in', () => {
+        const a = player({ userId: 'a', bigramStats: slow(WEAK_BIGRAM) })
+        const b = player({ userId: 'b', bigramStats: slow(OTHER_BIGRAM) })
+        seedRandom(3)
+        const ab = buildSharedWordBank(words, 30, [a, b]).words
+        seedRandom(3)
+        expect(buildSharedWordBank(words, 30, [b, a]).words).toEqual(ab)
+    })
+
+    it.each([
+        ['a Guest (no player)', null],
+        ['a new Member', player({ userId: 'new' })],
+        ['a Member in cold start', player({ userId: 'cold', bigramStats: { [OTHER_BIGRAM]: itemStats({ ewmaLatency: 300, latencySamples: 9 }) } })],
+        ['a beginner', player({ userId: 'slow', netWpm: 24, bigramStats: slow(OTHER_BIGRAM) })],
+    ])("targets only the other player's weak bigrams when paired with %s", (_name, other) => {
+        const member = player({ userId: 'member', bigramStats: slow(WEAK_BIGRAM) })
+        const { targeted } = buildSharedWordBank(words, 30, [member, other])
+        expect(targeted).toHaveLength(TARGETED_COUNT)
+        expect(targeted.every((w) => hasWeakBigram(w.word))).toBe(true)
+    })
+
+    it.each([
+        ['two Guests', [null, null]],
+        ['two new Members', [player({ userId: 'a' }), player({ userId: 'b' })]],
+        ['a Guest and a new Member', [null, player({ userId: 'b' })]],
+        ['no players', []],
+    ])('uses common words only for %s', (_name, players) => {
+        const { words: bank, targeted } = buildSharedWordBank(words, 30, players)
+        expect(targeted).toEqual([])
+        expect(bank).toHaveLength(30)
+        expect(bank.every((w) => isCommonWord(w.word))).toBe(true)
+    })
+
+    it('returns the requested count with no duplicates', () => {
+        const a = player({ userId: 'a', bigramStats: slow(WEAK_BIGRAM) })
+        const b = player({ userId: 'b', bigramStats: slow(OTHER_BIGRAM) })
+        for (let seed = 1; seed <= 20; seed++) {
+            seedRandom(seed)
+            const { words: bank, targeted, natural } = buildSharedWordBank(words, 100, [a, b])
+            expect(bank).toHaveLength(100)
+            expect(new Set(bank.map((w) => w.word)).size).toBe(100)
+            expect(new Set(bank)).toEqual(new Set([...targeted, ...natural]))
+        }
+    })
+
+    it('picks targeted words that were not used recently first', () => {
+        const a = player({ userId: 'a', bigramStats: slow(WEAK_BIGRAM) })
+        const weakWords = words.filter((w) => hasWeakBigram(w.word)).map((w) => w.word)
+        const recent = new Set(weakWords.slice(0, weakWords.length - TARGETED_COUNT))
+        const { targeted } = buildSharedWordBank(words, 30, [a, null], recent)
+        expect(targeted).toHaveLength(TARGETED_COUNT)
+        expect(targeted.filter((w) => recent.has(w.word))).toEqual([])
     })
 })
 

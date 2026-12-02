@@ -21,6 +21,7 @@ import { RankingList } from '../../features/versus/RankingList';
 import { profileOf, resultHeadline, type PlayerProfile } from '../../features/versus/groupRace';
 import { useEmoteKeys } from '../../features/versus/useEmoteKeys';
 import { useVersusRace } from '../../features/versus/useVersusRace';
+import { WordBankDebug } from '../../features/versus/WordBankDebug';
 import { COUNT_MS, NUMBERS_DELAY_MS, useMatchEndMorph } from '../../features/versus/useMatchEndMorph';
 import { ProfilePicture } from '../../components/ProfilePicture/ProfilePicture';
 import { useMyProfilePicture } from '../../features/profile/useMyProfilePicture';
@@ -116,6 +117,7 @@ export default function Versus() {
     ) : undefined;
 
   return (
+    <>
     <Race
       key={matchNumber}
       words={match.words}
@@ -138,6 +140,11 @@ export default function Versus() {
       playAgainTone={playAgainTone}
       footer={footer}
     />
+    {/* P49 testing: fixed on top of the screen, so it never moves the race layout. */}
+    {match.wordBank && (
+      <WordBankDebug data={match.wordBank} words={match.words} players={match.players} profiles={profiles} sessionId={sessionId} />
+    )}
+    </>
   );
 }
 
