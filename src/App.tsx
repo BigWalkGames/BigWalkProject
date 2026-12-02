@@ -36,6 +36,7 @@ export default function App() {
         <Route path="/multiplayer/custom/create" element={<RoomLobby create />} />
         <Route path="/multiplayer/custom/join" element={<JoinRoom />} />
         <Route path="/multiplayer/custom/lobby" element={<RoomLobby />} />
+        <Route path="/multiplayer/party" element={<RoomLobby party />} />
         <Route path="/multiplayer/versus" element={<Versus />} />
         <Route path="/history" element={<History />} />
         <Route path="/matchhistory" element={<MatchHistory />} />
