@@ -5,6 +5,7 @@ import { NavButton } from '../../../components/NavButton/NavButton'
 import { useGameplayHeader } from '../../../components/ScreenLayout/useGameplayHeader'
 import type { Board } from '../models/Board'
 import type { StatsSink, TestResult } from '../stats/types'
+import type { LifetimeBigram } from '../stats/bigramLists'
 import { useTypingTest } from '../useTypingTest'
 import { ResultsPanel, type SaveStatus } from './ResultsPanel'
 import { LiveStats } from './StatsBar'
@@ -25,14 +26,15 @@ export function TypingTest({
   /** Show the HUD and Restart in the screen's gameplay header instead of around the words. */
   headerHud?: boolean
   /**
-   * Called once when the test ends, with the result and the final board (for
-   * the results screen's Word Bank box). When provided, the parent shows the
+   * Called once when the test ends, with the result, the final board (for the
+   * results screen's Word Bank box) and the player's bigram averages from before
+   * the match (null if they didn't load). When provided, the parent shows the
    * results and saves them; otherwise TypingTest does both itself.
    */
-  onFinish?: (result: TestResult, board: Board) => void
+  onFinish?: (result: TestResult, board: Board, lifetimeBigrams: Record<string, LifetimeBigram> | null) => void
 }) {
   const test = useTypingTest(durationMs)
-  const { result, restart, board } = test
+  const { result, restart, board, lifetimeBigrams } = test
   const header = useGameplayHeader()
 
   // Save each finished result once; the status is tied to that result so a
@@ -57,8 +59,8 @@ export function TypingTest({
     saved?.result === result ? saved.status : 'saving'
 
   useEffect(() => {
-    if (result && board) onFinish?.(result, board)
-  }, [result, board, onFinish])
+    if (result && board) onFinish?.(result, board, lifetimeBigrams)
+  }, [result, board, lifetimeBigrams, onFinish])
 
   // Shift + R (or Ctrl + Shift + R) restarts. Runs in the capture phase and stops
   // the event so the typing handler never sees it as a typed "r".
@@ -79,7 +81,13 @@ export function TypingTest({
 
   if (result && board && !onFinish) {
     return (
-      <ResultsPanel result={result} board={board} saveStatus={saveStatus} onRestart={restart} />
+      <ResultsPanel
+        result={result}
+        board={board}
+        saveStatus={saveStatus}
+        onRestart={restart}
+        lifetimeBigrams={lifetimeBigrams ?? undefined}
+      />
     )
   }
 

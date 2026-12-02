@@ -14,7 +14,7 @@ import { computeResult } from './stats/computeStats'
 import type { Keystroke, TestResult } from './stats/types'
 import { loadWordBank } from './wordbank/loadWordBank'
 import type { WordBankSourceName } from './wordbank/types'
-import { BACKSPACE, type Keystroke as EngineKeystroke } from '../word-engine'
+import { BACKSPACE, type Keystroke as EngineKeystroke, type PlayerData } from '../word-engine'
 import { debugEngineLog } from '../../tests/wordEngineDebug'
 import { recordMatch } from './player/playerStore'
 import { SELECT_WORD_LEFT, SELECT_WORD_RIGHT, useFrameKeys, WORD_BACKSPACE, type QueuedKey } from './useFrameKeys'
@@ -26,6 +26,8 @@ interface State {
   durationMs: number
   board: Board | null
   source: WordBankSourceName | null
+  /** The player's stats from before this match (what the bank was built from), or null. */
+  player: PlayerData | null
   keystrokes: Keystroke[]
   startedAt: number | null
   endedAt: number | null
@@ -44,7 +46,7 @@ interface State {
 
 type Action =
   | { type: 'loading' }
-  | { type: 'loaded'; board: Board; source: WordBankSourceName; durationMs: number }
+  | { type: 'loaded'; board: Board; source: WordBankSourceName; player: PlayerData | null; durationMs: number }
   | { type: 'keys'; keys: QueuedKey[] }
   | { type: 'finish'; at: number }
 
@@ -66,6 +68,7 @@ function reducer(state: State, action: Action): State {
         durationMs: action.durationMs,
         board: action.board,
         source: action.source,
+        player: action.player,
         keystrokes: [],
         startedAt: null,
         endedAt: null,
@@ -170,6 +173,7 @@ function initState(durationMs: number): State {
     durationMs,
     board: null,
     source: null,
+    player: null,
     keystrokes: [],
     startedAt: null,
     endedAt: null,
@@ -194,11 +198,11 @@ export function useTypingTest(durationMs: number) {
   // Each load retries Supabase; only the newest request is applied.
   const load = useCallback(() => {
     const request = ++loadRequest.current
-    void loadWordBank().then(({ words, source }) => {
+    void loadWordBank().then(({ words, source, player }) => {
       if (request !== loadRequest.current) return
       const board = createBoard(words)
       sounds.reset(board)
-      dispatch({ type: 'loaded', board, source, durationMs })
+      dispatch({ type: 'loaded', board, source, player, durationMs })
     })
   }, [durationMs, sounds])
   
@@ -275,6 +279,8 @@ export function useTypingTest(durationMs: number) {
     correctCount: state.correctCount,
     failCount: state.failCount,
     result,
+    // For the results screen's comparison of this match with the player's averages.
+    lifetimeBigrams: state.player?.bigramStats ?? null,
     restart,
   }
 }

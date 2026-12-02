@@ -1,9 +1,10 @@
 // Adapted from elpddev/typing-test (https://github.com/elpddev/typing-test),
 // Copyright Eyal Lapid, licensed under Apache-2.0 (see ../LICENSE-typing-test.txt).
 // Modified: word bank passed in instead of imported, KeyCode replaced with
-// KeyboardEvent.key, random pick can now return the last item, space mid-word
-// counts as a wrong letter, end of board detected, and helper functions
-// consolidated.
+// KeyboardEvent.key, words laid out from the bank in order instead of picked at
+// random (the bank never repeats a word), space mid-word counts as a wrong
+// letter, end of board detected, helper functions consolidated, and a letter
+// typed wrong remembers it (Letter.missed).
 
 import { withStatus, type Letter } from './Letter'
 import { createWord, replaceLetter, type Word } from './Word'
@@ -20,23 +21,14 @@ export interface Board {
   letterIndex: number
 }
 
-export const DEFAULT_WORD_COUNT = 200
-
-export function createBoard(bank: string[], count = DEFAULT_WORD_COUNT): Board {
-  return { words: generateWords(bank, count), wordIndex: 0, letterIndex: 0 }
-}
-
-export function generateWords(bank: string[], count: number): Word[] {
+/** One board word per bank word, in bank order, with a space word between each. */
+export function createBoard(bank: string[]): Board {
   const words: Word[] = []
-  for (let i = 0; i < count; i += 1) {
+  bank.forEach((text, i) => {
     if (i > 0) words.push(createWord(' '))
-    words.push(createWord(getRandomItem(bank)))
-  }
-  return words
-}
-
-function getRandomItem<T>(items: T[]): T {
-  return items[Math.floor(Math.random() * items.length)]
+    words.push(createWord(text))
+  })
+  return { words, wordIndex: 0, letterIndex: 0 }
 }
 
 export function isFinished(board: Board): boolean {
@@ -66,7 +58,7 @@ export function typeChar(board: Board, char: string): Board {
   const next = replaceWordAt(
     board,
     board.wordIndex,
-    replaceLetter(word, board.letterIndex, withStatus(current, status)),
+    replaceLetter(word, board.letterIndex, { ...withStatus(current, status), missed: current.missed || status === 'fail' }),
   )
 
   if (board.letterIndex === word.letters.length - 1) {
