@@ -1,9 +1,24 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react';
 import { KeyboardHeatmap } from '../heatmap/KeyboardHeatmap';
+import { keyMarks } from '../heatmap/keyMarks';
 import type { Board } from '../models/Board';
 import type { Word } from '../models/Word';
 import type { BigramStats, TestResult } from '../stats/types';
-import { displayKey, formatPercent } from './format';
+import { computeBigramLatencies } from '../stats/computeStats';
+import {
+  bigramMisses,
+  compareToLifetime,
+  pickBigramLists,
+  pickImproved,
+  pickTrendBigrams,
+  type BigramComparison,
+  type LifetimeBigram,
+} from '../stats/bigramLists';
+import hourglassIcon from '../../../assets/hourglasspressed.png';
+import type { BigramHistoryRow } from '../stats/bigramHistory';
+import { BigramTrends } from './BigramTrends';
+import { HoverTip } from './HoverTip';
+import { displayKey, formatChange, formatPercent } from './format';
 import { RollingNumber } from './RollingNumber';
 import { Stat } from './StatsBar';
 import { WordLetters } from './WordsDisplay';
@@ -31,8 +46,8 @@ const HOTKEY_DELAY_MS = 700;
  * The results layout: bigrams, key accuracies, word bank, stats and the
  * keyboard heatmap. Used by the Time Attack results route and by Versus.
  * Optional parts are hidden when their prop is missing: the Word Bank box
- * without `board`, and the Menu / Restart buttons (Shift+E / Shift+R)
- * without `onMenu` / `onRestart`.
+ * without `board`, the Bigram Trends box without `loadBigramHistory`, and the
+ * Menu / Restart buttons (Shift+E / Shift+R) without `onMenu` / `onRestart`.
  */
 export function ResultsPanel({
   result,
@@ -44,6 +59,9 @@ export function ResultsPanel({
   onRestart,
   onMenu,
   highScore,
+  lengthSeconds,
+  lifetimeBigrams,
+  loadBigramHistory,
 }: {
   result: TestResult;
   board?: Board;
@@ -57,9 +75,21 @@ export function ResultsPanel({
   onMenu?: () => void;
   /** A new personal best: celebrate once the WPM finishes rolling. */
   highScore?: boolean;
+  /** Time Attack length in seconds (P48), shown beside Accuracy. Left out on Versus. */
+  lengthSeconds?: number;
+  /** The player's bigram averages from before this match. Without them the Bigrams box shows no comparison. */
+  lifetimeBigrams?: Record<string, LifetimeBigram>;
+  /** Loads the player's history on the given bigrams once this match is saved, for the Bigram Trends chart. */
+  loadBigramHistory?: (pairs: string[]) => Promise<BigramHistoryRow[]>;
 }) {
   const [wpmLanded, setWpmLanded] = useState(false);
   const celebrate = Boolean(highScore) && wpmLanded;
+
+  const listSize = compact ? COMPACT_BIGRAMS : BIGRAM_LIST_SIZE;
+  // "Best" (highest accuracy this match) is hidden for now; pickBigramLists still works it out.
+  const { worst: missed } = pickBigramLists(result.bigrams, listSize);
+  const comparisons = lifetimeBigrams ? compareToLifetime(result.keystrokes, lifetimeBigrams) : {};
+  const improved = pickImproved(comparisons, missed.map(([pair]) => pair), listSize);
 
   useEffect(() => {
     if (!onRestart && !onMenu) return;
@@ -82,15 +112,21 @@ export function ResultsPanel({
     <div className="tt is-finished">
       <section className={`tt-results${compact ? ' tt-results--compact' : ''}`} aria-label="Results">
         <div className="tt-results__col">
-          <Box title="Bigrams" className="tt-box--bigrams">
-            <BigramLists
-              bigrams={result.bigrams}
-              size={compact ? COMPACT_BIGRAMS : BIGRAM_LIST_SIZE}
-              improved={improvements.filter((i) => i.kind === 'bigram')}
-            />
+          <Box title="Bigrams" className="tt-box--bigrams" collapsible>
+            <BigramLists missed={missed} comparisons={comparisons} improved={improved} />
           </Box>
 
-          <Box title="Key Accuracies" className="tt-box--keys">
+          {loadBigramHistory && (
+            <Box title="Bigram Trends" className="tt-box--trends" collapsible>
+              <BigramTrends
+                bigrams={pickTrendBigrams(improved, missed.map(([pair]) => pair), comparisons)}
+                saveStatus={saveStatus}
+                load={loadBigramHistory}
+              />
+            </Box>
+          )}
+
+          <Box title="Key Accuracies" className="tt-box--keys" collapsible defaultOpen={false}>
             <KeyAccuracies
               perKey={result.perKey}
               limit={compact ? COMPACT_KEYS : undefined}
@@ -142,21 +178,43 @@ export function ResultsPanel({
               {celebrate && <SparkBurst />}
             </div>
             <div className="tt-results__side">
-              {celebrate && <p className="tt-highscore">New high score!</p>}
+              <div className="tt-results__notes">
+                {celebrate && <p className="tt-highscore">New high score!</p>}
+                {!hideSaveStatus && <p className={`tt-save is-${saveStatus}`}>{SAVE_LABEL[saveStatus]}</p>}
+              </div>
               <div className="tt-results__minor">
-                <Stat label="Accuracy" value={formatPercent(result.accuracy)} />
+                <Stat className="tt-stat--accuracy" label="Acc" value={formatPercent(result.accuracy)} />
                 <Stat
-                  label="Bigram Latency"
+                  className="tt-stat--latency"
+                  label="Latency"
                   value={
                     result.bigramLatencyMs === null ? '—' : `${Math.round(result.bigramLatencyMs)}ms`
                   }
                 />
-                {!hideSaveStatus && <p className={`tt-save is-${saveStatus}`}>{SAVE_LABEL[saveStatus]}</p>}
+                {lengthSeconds !== undefined && (
+                  <Stat
+                    className="tt-stat--length"
+                    value={
+                      <>
+                        <img className="tt-stat-icon" src={hourglassIcon} alt="Length" />
+                        {lengthSeconds}s
+                      </>
+                    }
+                  />
+                )}
               </div>
             </div>
           </div>
 
-          <KeyboardHeatmap perKey={result.perKey} />
+          <KeyboardHeatmap
+            perKey={result.perKey}
+            marks={keyMarks(result.keystrokes)}
+            missedPairs={missed.map(([pair]) => pair)}
+            improvedPairs={improved.map((c) => c.pair)}
+            // Clean attempts first; a pair never typed cleanly (common in Missed) uses all its attempts.
+            pairLatencyMs={{ ...computeBigramLatencies(result.keystrokes, true), ...computeBigramLatencies(result.keystrokes) }}
+            averageLatencyMs={result.bigramLatencyMs}
+          />
         </div>
       </section>
     </div>
@@ -195,111 +253,168 @@ function SparkBurst() {
   );
 }
 
-/** A titled box whose content scrolls, so the rest of the screen stays put. */
+/**
+ * A titled box whose content scrolls, so the rest of the screen stays put. A
+ * `collapsible` box folds up into its title, animated (open unless `defaultOpen` is false).
+ */
 function Box({
   title,
   className,
   children,
+  collapsible = false,
+  defaultOpen = true,
 }: {
   title: string;
   className: string;
   children: ReactNode;
+  collapsible?: boolean;
+  defaultOpen?: boolean;
 }) {
+  const [open, setOpen] = useState(defaultOpen);
+  const bodyId = useId();
   return (
-    <section className={`tt-box ${className}`}>
-      <h2 className="tt-box__title">{title}</h2>
-      <div className="tt-box__scroll">{children}</div>
+    <section className={`tt-box ${className}${open ? '' : ' is-collapsed'}`}>
+      <h2 className="tt-box__title">
+        {collapsible ? (
+          <button
+            type="button"
+            className="tt-box__toggle"
+            aria-expanded={open}
+            aria-controls={bodyId}
+            onClick={() => {
+              playSound('menuSelect');
+              setOpen(!open);
+            }}>
+            <span className="tt-box__chevron" aria-hidden="true">
+              {open ? '▾' : '▸'}
+            </span>
+            {title}
+          </button>
+        ) : (
+          title
+        )}
+      </h2>
+      {/* Collapsing animates the body's height to 0 (typing.css); inert keeps a closed body out of tab order. */}
+      <div id={bodyId} className="tt-box__body" inert={!open}>
+        <div className="tt-box__scroll">{children}</div>
+      </div>
     </section>
   );
 }
 
-/** How many bigrams each of the Best / Worst lists shows. */
+/** How many bigrams each of the Missed / Improved lists shows. */
 const BIGRAM_LIST_SIZE = 5;
-
-/** Lowest accuracy first; ties go to the bigram typed more often. */
-function byAccuracyAscending([a, x]: [string, BigramStats], [b, y]: [string, BigramStats]) {
-  return x.accuracy - y.accuracy || y.attempts - x.attempts || a.localeCompare(b);
-}
 
 /** Compact (one-screen) results: rows kept in each list. */
 const COMPACT_BIGRAMS = 3;
 const COMPACT_KEYS = 6;
 
+/**
+ * Missed: the most-missed bigrams this match, each with its change against the
+ * player's lifetime average. Improved: bigrams that beat that average this match.
+ */
 function BigramLists({
-  bigrams,
-  size = BIGRAM_LIST_SIZE,
+  missed,
+  comparisons,
   improved,
 }: {
-  bigrams: Record<string, BigramStats>;
-  size?: number;
-  improved: Improvement[];
+  missed: [string, BigramStats][];
+  comparisons: Record<string, BigramComparison>;
+  improved: BigramComparison[];
 }) {
-  const sorted = Object.entries(bigrams).sort(byAccuracyAscending);
-  // Worst: the 5 lowest, missed bigrams only. Best: the 5 highest of the
-  // rest, so a bigram never shows in both lists. Both read lowest to highest.
-  const worst = sorted.filter(([, s]) => s.accuracy < 1).slice(0, size);
-  const best = sorted.filter((entry) => !worst.includes(entry)).slice(-size);
-
   return (
     <div className="tt-bigrams">
-      <BigramColumn heading="Best" items={best} empty="None yet" />
-      <BigramColumn heading="Worst" items={worst} empty="No misses" />
+      <MissedColumn items={missed} comparisons={comparisons} />
       {improved.length > 0 && <ImprovedColumn items={improved} />}
     </div>
   );
 }
 
-/** Bigrams that beat the player's recent matches, biggest improvement first. */
-function ImprovedColumn({ items }: { items: Improvement[] }) {
+/** Pair, times missed, and change against the lifetime average, each in its own column. */
+function MissedColumn({
+  items,
+  comparisons,
+}: {
+  items: [string, BigramStats][];
+  comparisons: Record<string, BigramComparison>;
+}) {
   return (
-    <div className="tt-bigrams__col">
-      <h3 className="tt-bigrams__heading">Improved</h3>
-      <ul className="tt-list">
-        {items.map((i) => (
-          <li key={i.item}>
-            <span className="tt-bigrams__pair">
-              {i.item[0]}, {i.item[1]}
-            </span>
-            <span>
-              <span className="tt-muted">{formatPercent(i.current_accuracy)}</span>{' '}
-              <span className="tt-improved">
-                ^{Math.round(i.current_accuracy * 100) - Math.round(i.previous_accuracy * 100)}%
-              </span>
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <table className="tt-bigram-table">
+      <thead>
+        <tr>
+          <th scope="col">Missed</th>
+          <th scope="colgroup" colSpan={2} className="tt-bigram-table__feedback">
+            Feedback
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {items.length === 0 ? (
+          <tr>
+            <td colSpan={3} className="tt-muted">
+              No misses
+            </td>
+          </tr>
+        ) : (
+          items.map(([pair, stats]) => {
+            const missed = bigramMisses(stats);
+            return (
+              <tr key={pair}>
+                <th scope="row" className="tt-bigrams__pair">
+                  {pair[0]}, {pair[1]}
+                </th>
+                <td>
+                  <HoverTip className="tt-missed" text={`missed ${missed} of ${stats.attempts}`}>
+                    x{missed}
+                  </HoverTip>
+                </td>
+                <td>{comparisons[pair] && <Change comparison={comparisons[pair]} />}</td>
+              </tr>
+            );
+          })
+        )}
+      </tbody>
+    </table>
   );
 }
 
-function BigramColumn({
-  heading,
-  items,
-  empty,
-}: {
-  heading: string;
-  items: [string, BigramStats][];
-  empty: string;
-}) {
+/** Bigrams that beat the player's lifetime average this match, biggest gain first. */
+function ImprovedColumn({ items }: { items: BigramComparison[] }) {
   return (
-    <div className="tt-bigrams__col">
-      <h3 className="tt-bigrams__heading">{heading}</h3>
-      {items.length === 0 ? (
-        <p className="tt-muted">{empty}</p>
-      ) : (
-        <ul className="tt-list">
-          {items.map(([pair, stats]) => (
-            <li key={pair} title={`${stats.correct} of ${stats.attempts} clean`}>
-              <span className="tt-bigrams__pair">
-                {pair[0]}, {pair[1]}
-              </span>
-              <span className="tt-muted">{formatPercent(stats.accuracy)}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    <table className="tt-bigram-table">
+      <thead>
+        <tr>
+          <th scope="col">Improved</th>
+          <th scope="col" className="tt-bigram-table__feedback">
+            Feedback
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {items.map((c) => (
+          <tr key={c.pair}>
+            <th scope="row" className="tt-bigrams__pair">
+              {c.pair[0]}, {c.pair[1]}
+            </th>
+            <td>
+              <Change comparison={c} />
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/** Accuracy points against the lifetime average: green "+N%" if better, red "-N%" if worse. */
+function Change({ comparison }: { comparison: BigramComparison }) {
+  const points = Math.round(comparison.change * 100);
+  const text = `this match ${formatPercent(comparison.accuracy)}, usually ${formatPercent(comparison.lifetime)}`;
+  const className = points === 0 ? 'tt-muted' : points > 0 ? 'tt-change is-better' : 'tt-change is-worse';
+  return (
+    <HoverTip className={className} text={text}>
+      {formatChange(comparison.change)}
+    </HoverTip>
   );
 }
 

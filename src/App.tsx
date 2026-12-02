@@ -18,11 +18,13 @@ import MatchHistory from './screens/MatchHistory/MatchHistory';
 import Leaderboards from './screens/Leaderboards/Leaderboards';
 import ResetPassword from './screens/ResetPassword/ResetPassword';
 import { KeySkinApplier } from './features/skins/KeySkinApplier';
+import { ProfilePictureLoader } from './features/profile/ProfilePictureLoader';
 
 export default function App() {
   return (
     <AuthGate fallback={<GuestLoginPage />}>
       <KeySkinApplier />
+      <ProfilePictureLoader />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/solo" element={<Solo />} />
@@ -34,6 +36,7 @@ export default function App() {
         <Route path="/multiplayer/custom/create" element={<RoomLobby create />} />
         <Route path="/multiplayer/custom/join" element={<JoinRoom />} />
         <Route path="/multiplayer/custom/lobby" element={<RoomLobby />} />
+        <Route path="/multiplayer/party" element={<RoomLobby party />} />
         <Route path="/multiplayer/versus" element={<Versus />} />
         <Route path="/history" element={<History />} />
         <Route path="/matchhistory" element={<MatchHistory />} />
