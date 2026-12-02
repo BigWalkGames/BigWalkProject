@@ -177,6 +177,25 @@ describe('word bank rules', () => {
   })
 })
 
+describe('stats before the match', () => {
+  it('come back with the bank, for comparing this match to them afterwards', async () => {
+    supabase.current = new FakeSupabase(MEMBER, weakBigramRow())
+    const { loadWordBank } = await freshStore()
+
+    const { player } = await loadWordBank()
+
+    expect(player?.bigramStats[WEAK_BIGRAM].ewmaErrorRate).toBe(0.3)
+  })
+
+  it('are null for the fallback bank, which skips loading them', async () => {
+    vi.resetModules()
+    const { loadWordBank } = await import('./loadWordBank')
+    const failing: WordBankSource = { name: 'supabase', fetchWords: async () => { throw new Error('offline') } }
+
+    expect((await loadWordBank(failing)).player).toBeNull()
+  })
+})
+
 describe('fallback word bank', () => {
   const failing: WordBankSource = { name: 'supabase', fetchWords: async () => { throw new Error('offline') } }
   const empty: WordBankSource = { name: 'supabase', fetchWords: async () => [] }

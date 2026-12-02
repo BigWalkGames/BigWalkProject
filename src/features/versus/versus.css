@@ -380,18 +380,14 @@
     overflow: hidden;
     line-height: 1.35;
   }
-  .tt-results--compact .tt-stat--hero .tt-stat-value { font-size: 84px; }
-  .tt-results--compact .tt-results__summary .tt-stat-value { font-size: 40px; }
+  .tt-results--compact .tt-results__summary { --tt-hero-max: 84px; }
   .tt-results--compact .kb { --kb-key: 38px; --kb-px: 1.5px; }
-  .tt-results--compact .kb-key { font-size: 16px; }
 }
 @media (min-width: 1100px) and (max-height: 800px) {
   .tt-results--compact { --fs-chat: 20px; --fs-hud-label: 16px; gap: 20px; }
   .tt-results--compact .tt-results__col { gap: 10px; }
-  .tt-results--compact .tt-stat--hero .tt-stat-value { font-size: 64px; }
-  .tt-results--compact .tt-results__summary .tt-stat-value { font-size: 32px; }
+  .tt-results--compact .tt-results__summary { --tt-hero-max: 64px; }
   .tt-results--compact .kb { --kb-key: 32px; --kb-gap: 3px; }
-  .tt-results--compact .kb-key { font-size: 14px; }
   .tt-results--compact .tt-keys th, .tt-results--compact .tt-keys td { padding-block: 1px; }
 }
 

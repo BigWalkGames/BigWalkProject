@@ -54,5 +54,5 @@ function recordBank(bank: BuiltWordBank, player: PlayerData | null, source: Word
   const words = bank.words.map((w) => w.word)
   rememberWordBank(bank, player)
   recentBanks = [...recentBanks, words].slice(-RECENT_BANK_COUNT)
-  return { words, source }
+  return { words, source, player }
 }
