@@ -523,10 +523,63 @@ export function buildWordBank(
 ): BuiltWordBank {
     const baselines = player ? computeBaselines(player, config) : null
     const mode = pickMode(player, baselines, config)
+    const weight = mode === 'speed' && player && baselines
+        ? (b: string) => targetWeight(b, player, baselines, config)
+        : null
+    const { words: bank, targeted, natural } = assembleBank(words, count, weight, recentWords, config)
 
+    return {
+        words: bank,
+        targeted,
+        natural,
+        mode,
+        netWpm: player?.netWpm ?? null,
+        focusedBigrams: player && baselines ? findFocusedBigrams(targeted, player, baselines, config) : [],
+    }
+}
+
+export interface SharedWordBank {
+    words: Word[]       // the bank in play order, the same for every player
+    targeted: Word[]    // picked by the players' average target weight
+    natural: Word[]     // picked at random from the most frequent words
+}
+
+// One bank for a versus match, targeting the bigrams the players miss most on average.
+// Each player's target weights are relative to their own class baselines, so players of
+// different speeds average fairly. A bigram every player misses outweighs one only one
+// player misses. A player who would get common words only in a solo bank (null for a
+// guest, cold start or beginner) adds a weight of 0. If nobody adds weight, the bank is
+// common words only.
+export function buildSharedWordBank(
+    words: Word[],
+    count: number,
+    players: readonly (PlayerData | null)[],
+    recentWords: ReadonlySet<string> = new Set(),
+    config = DEFAULT_CONFIG,
+): SharedWordBank {
+    const weights = players.flatMap((player) => {
+        if (!player) return []
+        const baselines = computeBaselines(player, config)
+        if (pickMode(player, baselines, config) !== 'speed' || !baselines) return []
+        return [(b: string) => targetWeight(b, player, baselines, config)]
+    })
+    const weight = weights.length > 0
+        ? (b: string) => weights.reduce((sum, w) => sum + w(b), 0) / players.length
+        : null
+    return assembleBank(words, count, weight, recentWords, config)
+}
+
+// Picks the targeted share by `weight` (null = common words only), fills the rest from the
+// most frequent words and puts the bank in play order.
+function assembleBank(
+    words: Word[],
+    count: number,
+    weight: ((bigram: string) => number) | null,
+    recentWords: ReadonlySet<string>,
+    config: WordEngineConfig,
+): SharedWordBank {
     let targeted: Word[] = []
-    if (mode === 'speed' && player && baselines) {
-        const weight = (b: string) => targetWeight(b, player, baselines, config)
+    if (weight) {
         const candidates = words
             .filter((w) => w.length >= config.minWordLength)
             .map((w) => ({ w, score: scoreWord(w, weight) }))
@@ -544,14 +597,7 @@ export function buildWordBank(
     const pool = words.slice(0, config.frequencyPool).filter((w) => !chosen.has(w.word))
     const natural = shuffle(pool).slice(0, count - targeted.length)
 
-    return {
-        words: interleave(targeted, natural, config.maxTargetedRun),
-        targeted,
-        natural,
-        mode,
-        netWpm: player?.netWpm ?? null,
-        focusedBigrams: player && baselines ? findFocusedBigrams(targeted, player, baselines, config) : [],
-    }
+    return { words: interleave(targeted, natural, config.maxTargetedRun), targeted, natural }
 }
 
 export function getWordBank(
