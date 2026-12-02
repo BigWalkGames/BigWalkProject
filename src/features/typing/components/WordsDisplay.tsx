@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type Ref, type RefObject } from 'react'
-import type { Board } from '../models/Board'
+import { stepBack, type Board } from '../models/Board'
 import { isCorrected } from '../models/Letter'
 import type { Word } from '../models/Word'
 import { CARET_SLIDE_MS, LINE_SLIDE_MS, useTypingSettings } from '../typingSettings'
@@ -75,7 +75,7 @@ function groupAt(layer: HTMLElement, top: number): { group: number; top: number 
  * lines that went out of view are removed and the layer moves back by their
  * height, so only the lines near the cursor stay on the page.
  */
-export function WordsDisplay({ board, showCursor }: { board: Board; showCursor: boolean }) {
+export function WordsDisplay({ board, showCursor, selected = 0 }: { board: Board; showCursor: boolean; selected?: number }) {
   const { caretSpeed, smoothLines } = useTypingSettings()
   const layerRef = useRef<HTMLDivElement>(null)
   const currentRef = useRef<HTMLSpanElement>(null)
@@ -217,6 +217,13 @@ export function WordsDisplay({ board, showCursor }: { board: Board; showCursor: 
   const cursorFor = (wordIndex: number) =>
     showCursor && wordIndex === board.wordIndex ? board.letterIndex : -1
 
+  // Selected letters (Ctrl/Option+Shift+arrow) run from `from` up to the cursor.
+  const from = selected > 0 ? stepBack(board, selected) : null
+  const rangeFor = (wordIndex: number, length: number): [number, number] => {
+    if (!from || wordIndex < from.wordIndex || wordIndex > board.wordIndex) return [0, 0]
+    return [wordIndex === from.wordIndex ? from.letterIndex : 0, wordIndex === board.wordIndex ? board.letterIndex : length]
+  }
+
   const style = { '--tt-caret-ms': `${CARET_SLIDE_MS[caretSpeed]}ms` } as CSSProperties
 
   return (
@@ -232,6 +239,8 @@ export function WordsDisplay({ board, showCursor }: { board: Board; showCursor: 
               space={space}
               wordCursor={cursorFor(g * 2)}
               spaceCursor={cursorFor(g * 2 + 1)}
+              wordSelection={rangeFor(g * 2, word.letters.length)}
+              spaceSelection={rangeFor(g * 2 + 1, space?.letters.length ?? 0)}
               groupRef={g === currentGroup ? currentRef : undefined}
             />
           ))}
@@ -253,6 +262,8 @@ const WordGroup = memo(function WordGroup({
   space,
   wordCursor,
   spaceCursor,
+  wordSelection,
+  spaceSelection,
   groupRef,
 }: {
   group: number
@@ -260,17 +271,19 @@ const WordGroup = memo(function WordGroup({
   space: Word | undefined
   wordCursor: number
   spaceCursor: number
+  wordSelection: [number, number]
+  spaceSelection: [number, number]
   groupRef: Ref<HTMLSpanElement> | undefined
 }) {
   return (
     <span className="tt-word" data-group={group} ref={groupRef}>
-      <WordLetters word={word} cursor={wordCursor} />
-      {space && <WordLetters word={space} cursor={spaceCursor} />}
+      <WordLetters word={word} cursor={wordCursor} selectFrom={wordSelection[0]} selectTo={wordSelection[1]} />
+      {space && <WordLetters word={space} cursor={spaceCursor} selectFrom={spaceSelection[0]} selectTo={spaceSelection[1]} />}
     </span>
   )
 })
 
-export function WordLetters({ word, cursor = -1 }: { word: Word; cursor?: number }) {
+export function WordLetters({ word, cursor = -1, selectFrom = 0, selectTo = 0 }: { word: Word; cursor?: number; selectFrom?: number; selectTo?: number }) {
   return word.letters.map((letter, i) => (
     <span
       key={letter.id}
@@ -280,6 +293,7 @@ export function WordLetters({ word, cursor = -1 }: { word: Word; cursor?: number
         letter.char === ' ' && 'is-space',
         isCorrected(letter) && 'is-corrected',
         i === cursor && 'is-cursor',
+        i >= selectFrom && i < selectTo && 'is-selected',
       ]
         .filter(Boolean)
         .join(' ')}

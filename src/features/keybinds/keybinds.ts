@@ -16,6 +16,7 @@ export const ACTIONS = {
 
   'multiplayer.quickMatch': { label: 'Quick Match', group: 'multiplayer', default: 'q' },
   'multiplayer.custom': { label: 'Custom Game', group: 'multiplayer', default: 'c' },
+  'multiplayer.party': { label: 'Party', group: 'multiplayer', default: 'p' },
   'multiplayer.matchHistory': { label: 'Match History', group: 'multiplayer', default: 'r' },
   'multiplayer.leaderboards': { label: 'Leaderboards', group: 'multiplayer', default: 'a' },
 

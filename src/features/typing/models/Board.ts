@@ -90,6 +90,57 @@ export function backspace(board: Board): Board {
   return { ...replaceWordAt(board, wordIndex, reset), wordIndex, letterIndex }
 }
 
+/**
+ * How many single Backspaces take the cursor back to the start of the word it is in. In the
+ * middle of a word that is back to its first letter; at the start of a word (or on the space
+ * after one) it also erases the space and the whole word before it, like Ctrl+Backspace in a
+ * text box. 0 at the very start.
+ */
+export function wordBackspaceCount(board: Board): number {
+  let count = 0
+  let next = backspace(board)
+  while (next !== board) {
+    count += 1
+    // A real word sits at an even index; letterIndex 0 there is the start of a word.
+    if (next.wordIndex % 2 === 0 && next.letterIndex === 0) break
+    board = next
+    next = backspace(board)
+  }
+  return count
+}
+
+/** The board after `count` single Backspaces (only where the cursor is matters here). */
+export function stepBack(board: Board, count: number): Board {
+  let next = board
+  for (let n = 0; n < count; n += 1) {
+    const before = backspace(next)
+    if (before === next) break
+    next = before
+  }
+  return next
+}
+
+/**
+ * Ctrl/Option+Shift+Left or Right: moves the edge of the selection by a word. The selection is
+ * `selected` letters back from the cursor (the cursor always sits at the end of what was typed,
+ * so a selection can only reach backwards). Left reaches back to the start of the next word,
+ * Right pulls the edge back toward the cursor, to the start of the previous word or to nothing.
+ */
+export function moveSelection(board: Board, selected: number, direction: 'left' | 'right'): number {
+  if (direction === 'left') return selected + wordBackspaceCount(stepBack(board, selected))
+  let best = 0
+  let reached = 0
+  let at = board
+  while (reached < selected) {
+    const step = wordBackspaceCount(at)
+    if (step === 0) break
+    reached += step
+    at = stepBack(at, step)
+    if (reached < selected) best = reached
+  }
+  return best
+}
+
 export function countLetters(board: Board, status: SuccessStatus): number {
   let total = 0
   for (const word of board.words) {

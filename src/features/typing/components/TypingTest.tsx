@@ -125,6 +125,7 @@ export function TypingTest({
         <WordsDisplay
           board={test.board}
           showCursor={test.status !== 'finished'}
+          selected={test.selected}
         />
       ) : (
         <div className="tt-words tt-placeholder">Loading words…</div>
