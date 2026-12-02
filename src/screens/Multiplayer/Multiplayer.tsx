@@ -2,20 +2,20 @@ import './Multiplayer.css';
 import { useNavigate } from 'react-router';
 import { ScreenLayout } from '../../components/ScreenLayout/ScreenLayout';
 import { MenuButton } from '../../components/MenuButton/MenuButton';
-import { useHotkeys } from '../../hooks/useHotkeys';
 import hourglass from '../../assets/hourglass.png';
 import hourglassPressed from '../../assets/hourglasspressed.png';
 import { HourglassIcon } from '../../features/3d-flourish/HourglassIcon';
 import { LeaderboardPreview } from '../../components/LeaderboardPreview/LeaderboardPreview';
+import { useActionHotkeys } from '../../hooks/useActionHotKeys';
 
 export default function Multiplayer() {
   const navigate = useNavigate();
 
-  useHotkeys({
-    q: () => navigate('/multiplayer/matchmaking'),
-    c: () => navigate('/multiplayer/custom'),
-    r: () => navigate('/matchhistory'),
-    a: () => navigate('/leaderboards'),
+  useActionHotkeys({
+    'multiplayer.quickMatch': () => navigate('/multiplayer/matchmaking'),
+    'multiplayer.custom': () => navigate('/multiplayer/custom'),
+    'multiplayer.matchHistory': () => navigate('/matchhistory'),
+    'multiplayer.leaderboards': () => navigate('/leaderboards'),
   });
 
   return (
@@ -24,17 +24,16 @@ export default function Multiplayer() {
         <div className="multiplayer__menu">
           <div className="menu-btn-group">
             <MenuButton
-              hotkey="Q"
+              action="multiplayer.quickMatch"
               to="/multiplayer/matchmaking"
               icon={{ normal: hourglass, pressed: hourglassPressed }}
-              iconScene={(state, fallback) => <HourglassIcon {...state} fallback={fallback} />}
-            >
+              iconScene={(state, fallback) => <HourglassIcon {...state} fallback={fallback} />}>
               Quick Match
             </MenuButton>
-            <MenuButton hotkey="C" to="/multiplayer/custom">
+            <MenuButton action="multiplayer.custom" to="/multiplayer/custom">
               Custom Game
             </MenuButton>
-            <MenuButton hotkey="R" to="/matchhistory">
+            <MenuButton action="multiplayer.matchHistory" to="/matchhistory">
               Match History
             </MenuButton>
           </div>

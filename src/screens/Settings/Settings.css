@@ -108,8 +108,8 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  width: max-content;            /* as wide as the tab bar needs */
-  min-width: min(520px, 100%);   /* never narrower than before */
+  width: max-content; /* as wide as the tab bar needs */
+  min-width: min(520px, 100%); /* never narrower than before */
   max-width: 100%;
   margin: 0 auto;
 }
@@ -123,7 +123,7 @@
 }
 
 .settings .tab-nav__tab {
-  flex: 1 1 auto;                /* each tab fits its label, spare space shared evenly */
+  flex: 1 1 auto; /* each tab fits its label, spare space shared evenly */
   min-width: 0;
   padding: 0 28px;
   white-space: nowrap;
@@ -170,7 +170,7 @@
   appearance: none;
   width: 26px;
   height: 26px;
-  margin-top: -6px;                /* (track 14 - thumb 26) / 2 */
+  margin-top: -6px; /* (track 14 - thumb 26) / 2 */
   background: var(--color-light);
   border: 3px solid var(--color-frame);
   border-radius: 6px;
@@ -267,7 +267,7 @@
     border: 3px solid var(--color-frame);
     border-radius: 12px;
     box-shadow: 0 4px 0 var(--shadow-soft);
-    scrollbar-color: var(--color-frame) var(--color-light);   /* same as History */
+    scrollbar-color: var(--color-frame) var(--color-light); /* same as History */
   }
 
   .settings-row select option {
@@ -329,7 +329,9 @@
   border: 3px solid var(--color-frame);
   border-radius: 10px;
   box-shadow: 0 3px 0 var(--shadow-soft);
-  transition: transform 80ms steps(2), border-color 80ms steps(2);
+  transition:
+    transform 80ms steps(2),
+    border-color 80ms steps(2);
 }
 
 .theme-tile__bar {
@@ -369,7 +371,9 @@
 /* selected: thick accent ring */
 .theme-tile input:checked + .theme-tile__preview {
   border-color: var(--color-accent);
-  box-shadow: 0 0 0 3px var(--color-frame), 0 3px 0 var(--shadow-soft);
+  box-shadow:
+    0 0 0 3px var(--color-frame),
+    0 3px 0 var(--shadow-soft);
 }
 
 .theme-tile input:focus-visible + .theme-tile__preview {
@@ -384,7 +388,68 @@
   letter-spacing: 0.06em;
 }
 
+/* Controls: menu keybinds */
+.settings-keybind-group {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+}
+
+.settings-keybind-group__title {
+  margin: 8px 0 0;
+  font-size: inherit;
+  font-weight: normal;
+  opacity: 0.7;
+}
+
+.settings-keybind {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  border-radius: 8px;
+}
+
+.settings-keybind:focus-visible,
+.settings-keybind.is-listening {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+.settings-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 32px;
+  z-index: 10;
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 12px 16px;
+  transform: translateX(-50%);
+  background: var(--color-light);
+  border: 3px solid var(--color-frame);
+  border-radius: 12px;
+  box-shadow: 0 4px 0 var(--shadow-soft);
+  font-family: var(--font);
+  color: var(--color-ink);
+  text-align: center;
+  animation: settings-toast-in 160ms ease-out;
+}
+
+@keyframes settings-toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}
+
+:root[data-reduce-motion] .settings-toast {
+  animation: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .theme-tile__preview { transition: none; }
-  .theme-tile:hover .theme-tile__preview { transform: none; }
+  .theme-tile__preview {
+    transition: none;
+  }
+  .theme-tile:hover .theme-tile__preview {
+    transform: none;
+  }
 }

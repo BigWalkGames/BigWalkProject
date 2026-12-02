@@ -8,9 +8,13 @@ import { startAudio } from './features/audio/sound';
 import { applyFontSettings } from './features/fonts/fontSettings';
 import { startAccessibilitySettings } from './features/accessibility/accessibilitySettings';
 import { applyTheme } from './features/themes/themeSettings';
+import { startSettingsSync } from './features/settings/settingsSync';
 
 // Loads the sound effects and turns audio on at the first key press or click.
 startAudio();
+
+// Saves members' typing, emote and keybind settings to their account, and loads them on sign-in.
+startSettingsSync();
 
 // Marks the page for Colorblind Mode and Motion Reduction (Settings > Accessibility).
 startAccessibilitySettings();

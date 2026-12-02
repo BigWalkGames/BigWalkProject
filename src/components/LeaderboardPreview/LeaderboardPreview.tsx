@@ -17,7 +17,7 @@ export function LeaderboardPreview() {
   return (
     <section className="lb-preview" aria-label="Leaderboard top 3">
       <div className="lb-preview__header">
-        <MenuButton hotkey="A" to="/leaderboards">
+        <MenuButton action="multiplayer.leaderboards" to="/leaderboards">
           Leaderboards
         </MenuButton>
       </div>
@@ -31,8 +31,7 @@ export function LeaderboardPreview() {
               key={`${e.rank}-${e.name}`}
               className="lb-preview__row"
               data-place={e.rank <= 3 ? e.rank : 'other'}
-              style={{ '--row-i': Math.min(i, 4) } as CSSProperties}
-            >
+              style={{ '--row-i': Math.min(i, 4) } as CSSProperties}>
               <span className="lb-preview__rank">{e.rank}</span>
               <div className="lb-preview__body">
                 <div className="lb-preview__who">
@@ -41,9 +40,12 @@ export function LeaderboardPreview() {
                   <span className="lb-preview__name">{e.name}</span>
                 </div>
                 <div className="lb-preview__stats">
-                  <span>{e.wpm}</span><span className="lb-preview__unit">wpm</span>
-                  <span>{e.accuracy}%</span><span className="lb-preview__unit">acc</span>
-                  <span>{e.wins}</span><span className="lb-preview__unit">wins</span>
+                  <span>{e.wpm}</span>
+                  <span className="lb-preview__unit">wpm</span>
+                  <span>{e.accuracy}%</span>
+                  <span className="lb-preview__unit">acc</span>
+                  <span>{e.wins}</span>
+                  <span className="lb-preview__unit">wins</span>
                 </div>
               </div>
             </li>

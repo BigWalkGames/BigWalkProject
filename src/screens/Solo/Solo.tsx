@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 import { ScreenLayout } from '../../components/ScreenLayout/ScreenLayout';
 import { MenuButton } from '../../components/MenuButton/MenuButton';
 import { useHotkeys } from '../../hooks/useHotkeys';
+import { useActionHotkeys } from '../../hooks/useActionHotKeys';
 import hourglass from '../../assets/hourglass.png';
 import hourglassPressed from '../../assets/hourglasspressed.png';
 import { HourglassIcon } from '../../features/3d-flourish/HourglassIcon';
@@ -26,9 +27,12 @@ export default function Solo() {
     setTimeAttackLength(next);
   };
 
+  useActionHotkeys({
+    'solo.timeAttack': () => navigate('/solo/time-attack'),
+    'solo.history': () => navigate('/history'),
+  });
+
   useHotkeys({
-    q: () => navigate('/solo/time-attack'),
-    h: () => navigate('/history'),
     '1': pickByKey(0),
     '2': pickByKey(1),
     '3': pickByKey(2),
@@ -42,11 +46,10 @@ export default function Solo() {
             {/* Time Attack, with its length dropdown (P48, D opens it) beside it. */}
             <div className="solo__time-attack">
               <MenuButton
-                hotkey="Q"
+                action="solo.timeAttack"
                 to="/solo/time-attack"
                 icon={{ normal: hourglass, pressed: hourglassPressed }}
-                iconScene={(state, fallback) => <HourglassIcon {...state} fallback={fallback} />}
-              >
+                iconScene={(state, fallback) => <HourglassIcon {...state} fallback={fallback} />}>
                 Time Attack
               </MenuButton>
               <TimeAttackLengthPicker />
