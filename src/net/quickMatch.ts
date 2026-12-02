@@ -63,6 +63,7 @@ export type EndReason =
   | 'no_opponent'
   | 'opponent_left'
   | 'room_closed'
+  | 'kicked'
   | 'connection_lost'
   | 'connect_failed';
 
@@ -517,6 +518,8 @@ function attach(joined: ClientRoom) {
   joined.onMessage('opponent_left', () => endMatch('opponent_left'));
   joined.onMessage('no_opponent', () => endMatch('no_opponent'));
   joined.onMessage('room_closed', () => endMatch('room_closed'));
+  // Removed from a group match for reporting an impossible typing speed.
+  joined.onMessage('kicked', () => endMatch('kicked'));
 
   // The server also closes the room after results, after "no opponent", and after
   // "opponent left". Those are expected. Anything else is a lost connection (P18).

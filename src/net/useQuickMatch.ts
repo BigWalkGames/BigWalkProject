@@ -13,6 +13,10 @@ const NOTICES: Record<EndReason, Notice> = {
   no_opponent: { title: 'No Opponent', message: 'No opponent was found. Try again in a moment.' },
   opponent_left: { title: 'Opponent Left', message: 'Your opponent left the match.' },
   room_closed: { title: 'Room Closed', message: 'The room closed because nobody started a match.' },
+  kicked: {
+    title: 'Removed From Match',
+    message: 'You were removed from the match because your typing speed was not humanly possible.',
+  },
   connection_lost: {
     title: 'Connection Lost...',
     message: 'The connection to the server was lost.',
