@@ -4,6 +4,7 @@
   --tt-positive: var(--color-positive-bright);
   --tt-correct: var(--tt-positive);
   --tt-incorrect: var(--color-negative);
+  --tt-corrected: var(--color-corrected);
   --tt-incorrect-bg: color-mix(in srgb, var(--color-negative) 30%, transparent);
   --tt-pending: var(--color-ink);
   --tt-cursor: var(--color-accent);
@@ -344,6 +345,11 @@
   color: var(--tt-correct);
 }
 
+/* Times a bigram was missed this match, e.g. "x3". */
+.tt-missed {
+  color: var(--tt-incorrect);
+}
+
 .tt-bigrams__heading {
   margin: 0 0 4px;
   font-size: var(--fs-chat);
@@ -413,6 +419,11 @@
 
 .tt-review .tt-letter.is-initial {
   opacity: 1;
+}
+
+/* Letters missed, then fixed: gold on the results screen only. */
+.tt-review .tt-letter.is-corrected {
+  color: var(--tt-corrected);
 }
 
 /* WPM / Accuracy tiles above the keyboard */
@@ -643,5 +654,19 @@
 :root[data-feedback-marks] .tt-letter.is-fail:not(.is-space) {
   text-decoration: underline;
   text-decoration-thickness: 3px;
+  text-underline-offset: 4px;
+}
+
+/* Corrected letters on the results screen. Colorblind Mode's missed colors include
+   amber, which gold would look like, so there they keep the correct color and get a
+   dotted underline instead. Mistake marks add the same dotted underline. */
+:root[data-colorblind] .tt-review .tt-letter.is-corrected {
+  color: var(--tt-correct);
+}
+
+:root[data-colorblind] .tt-review .tt-letter.is-corrected:not(.is-space),
+:root[data-feedback-marks] .tt-review .tt-letter.is-corrected:not(.is-space) {
+  text-decoration: underline dotted;
+  text-decoration-thickness: 2px;
   text-underline-offset: 4px;
 }

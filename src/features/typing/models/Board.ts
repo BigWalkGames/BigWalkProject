@@ -3,7 +3,8 @@
 // Modified: word bank passed in instead of imported, KeyCode replaced with
 // KeyboardEvent.key, words laid out from the bank in order instead of picked at
 // random (the bank never repeats a word), space mid-word counts as a wrong
-// letter, end of board detected, and helper functions consolidated.
+// letter, end of board detected, helper functions consolidated, and a letter
+// typed wrong remembers it (Letter.missed).
 
 import { withStatus, type Letter } from './Letter'
 import { createWord, replaceLetter, type Word } from './Word'
@@ -57,7 +58,7 @@ export function typeChar(board: Board, char: string): Board {
   const next = replaceWordAt(
     board,
     board.wordIndex,
-    replaceLetter(word, board.letterIndex, withStatus(current, status)),
+    replaceLetter(word, board.letterIndex, { ...withStatus(current, status), missed: current.missed || status === 'fail' }),
   )
 
   if (board.letterIndex === word.letters.length - 1) {

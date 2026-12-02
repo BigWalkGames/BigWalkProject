@@ -1,5 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type Ref, type RefObject } from 'react'
 import type { Board } from '../models/Board'
+import { isCorrected } from '../models/Letter'
 import type { Word } from '../models/Word'
 import { CARET_SLIDE_MS, LINE_SLIDE_MS, useTypingSettings } from '../typingSettings'
 import { reducedMotionNow } from '../../accessibility/accessibilitySettings'
@@ -277,6 +278,7 @@ export function WordLetters({ word, cursor = -1 }: { word: Word; cursor?: number
         'tt-letter',
         `is-${letter.status}`,
         letter.char === ' ' && 'is-space',
+        isCorrected(letter) && 'is-corrected',
         i === cursor && 'is-cursor',
       ]
         .filter(Boolean)

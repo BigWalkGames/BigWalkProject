@@ -3,6 +3,7 @@ import { KeyboardHeatmap } from '../heatmap/KeyboardHeatmap';
 import type { Board } from '../models/Board';
 import type { Word } from '../models/Word';
 import type { BigramStats, TestResult } from '../stats/types';
+import { bigramMisses, pickBigramLists } from '../stats/bigramLists';
 import { displayKey, formatPercent } from './format';
 import { RollingNumber } from './RollingNumber';
 import { Stat } from './StatsBar';
@@ -220,11 +221,6 @@ function Box({
 /** How many bigrams each of the Best / Worst lists shows. */
 const BIGRAM_LIST_SIZE = 5;
 
-/** Lowest accuracy first; ties go to the bigram typed more often. */
-function byAccuracyAscending([a, x]: [string, BigramStats], [b, y]: [string, BigramStats]) {
-  return x.accuracy - y.accuracy || y.attempts - x.attempts || a.localeCompare(b);
-}
-
 /** Compact (one-screen) results: rows kept in each list. */
 const COMPACT_BIGRAMS = 3;
 const COMPACT_KEYS = 6;
@@ -238,11 +234,8 @@ function BigramLists({
   size?: number;
   improved: Improvement[];
 }) {
-  const sorted = Object.entries(bigrams).sort(byAccuracyAscending);
-  // Worst: the 5 lowest, missed bigrams only. Best: the 5 highest of the
-  // rest, so a bigram never shows in both lists. Both read lowest to highest.
-  const worst = sorted.filter(([, s]) => s.accuracy < 1).slice(0, size);
-  const best = sorted.filter((entry) => !worst.includes(entry)).slice(-size);
+  // Worst: most misses first. Best: highest accuracy of the rest. Never both.
+  const { best, worst } = pickBigramLists(bigrams, size);
 
   return (
     <div className="tt-bigrams">
@@ -293,14 +286,17 @@ function BigramColumn({
         <p className="tt-muted">{empty}</p>
       ) : (
         <ul className="tt-list">
-          {items.map(([pair, stats]) => (
-            <li key={pair} title={`${stats.correct} of ${stats.attempts} clean`}>
-              <span className="tt-bigrams__pair">
-                {pair[0]}, {pair[1]}
-              </span>
-              <span className="tt-muted">{formatPercent(stats.accuracy)}</span>
-            </li>
-          ))}
+          {items.map(([pair, stats]) => {
+            const missed = bigramMisses(stats);
+            return (
+              <li key={pair} title={`missed ${missed} of ${stats.attempts}`}>
+                <span className="tt-bigrams__pair">
+                  {pair[0]}, {pair[1]}
+                </span>
+                {missed > 0 && <span className="tt-missed">x{missed}</span>}
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>
