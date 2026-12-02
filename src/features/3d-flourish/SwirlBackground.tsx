@@ -2,8 +2,7 @@ import { useEffect, useRef } from 'react'
 import { createGrid, gridSize, renderFrame, SWIRL_STYLES, type SwirlVariant } from './swirl'
 import type { SwirlWorkerMessage } from './swirl.worker'
 import { usePrefersReducedMotion } from './usePrefersReducedMotion'
-import { BACKGROUND_PARTS, type BackgroundColors } from '../skins/backgroundColors'
-import { useMyBackgroundColors } from '../skins/useMyBackgroundColors'
+import { useCustomSwirlColors, type SwirlBandColors } from '../themes/useMyCustomTheme'
 import { useTheme } from '../themes/themeSettings'
 import './SwirlBackground.css'
 
@@ -14,9 +13,6 @@ const BAND_TOKENS: [string, string][] = [
   ['--color-outline-light', '#c0a180'],
   ['--color-accent', '#d98e36'],
 ]
-
-/** The background part that recolors each band (Account > Customization > Background). */
-const BAND_PARTS = BACKGROUND_PARTS.map((part) => part.id)
 
 const supportsWorker =
   typeof Worker !== 'undefined' &&
@@ -45,8 +41,8 @@ export function SwirlBackground({
   const boxRef = useRef<HTMLDivElement>(null)
   const reducedMotion = usePrefersReducedMotion()
   const moving = animated && !reducedMotion
-  // A Member's background colors. A new pick redraws the swirl right away.
-  const custom = useMyBackgroundColors()
+  // The Custom theme's swirl colors (Settings > Theme), when it's in use. An edit redraws the swirl.
+  const custom = useCustomSwirlColors()
   // Picking a color theme (Settings > Theme) redraws the swirl in the new colors.
   const theme = useTheme()
 
@@ -138,7 +134,7 @@ export function SwirlBackground({
  * color is moved `strength` of the way from --color-screen toward its token
  * (1 = the token itself), which is how the faded variant gets its soft look.
  */
-function readBandColors(strength: number, accentStrength: number, custom: BackgroundColors): Uint32Array {
+function readBandColors(strength: number, accentStrength: number, custom: SwirlBandColors | null): Uint32Array {
   const css = getComputedStyle(document.documentElement)
   const parse = document.createElement('canvas').getContext('2d')
   const rgb = (token: string, fallback: string): [number, number, number] => {
@@ -150,12 +146,11 @@ function readBandColors(strength: number, accentStrength: number, custom: Backgr
     return [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)) as [number, number, number]
   }
 
-  // A picked background color replaces that band's design token.
+  // The Custom theme gives every band's color directly; otherwise read the design tokens.
   const bandColor = (band: number) => {
     const [token, fallback] = BAND_TOKENS[band]
-    const picked = custom[BAND_PARTS[band]]
-    // No token for a picked color: rgb() falls back to the color itself.
-    return picked ? rgb('--bg-picked-none', picked) : rgb(token, fallback)
+    // No token for a Custom color: rgb() falls back to the color itself.
+    return custom ? rgb('--custom-swirl-none', custom[band]) : rgb(token, fallback)
   }
 
   const screen = bandColor(0)

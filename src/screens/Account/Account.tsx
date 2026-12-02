@@ -15,7 +15,6 @@ import { PlayerColorPicker } from '../../features/profile/PlayerColorPicker';
 import { PlayerLookPicker } from '../../features/profile/PlayerLookPicker';
 import { useMyProfilePicture } from '../../features/profile/useMyProfilePicture';
 import { KeySkinPicker } from '../../features/skins/KeySkinPicker';
-import { BackgroundPicker } from '../../features/skins/BackgroundPicker';
 import { AccountPrompt } from './AccountPrompt';
 
 // To add a tab later: add it here, then add its content below.
@@ -143,12 +142,7 @@ export default function Account() {
             </>
           )}
 
-          {activeTab === 'customization' && (
-            <>
-              <KeySkinPicker />
-              <BackgroundPicker />
-            </>
-          )}
+          {activeTab === 'customization' && <KeySkinPicker />}
         </div>
 
         {formOpen && (

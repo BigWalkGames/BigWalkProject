@@ -18,14 +18,14 @@ import MatchHistory from './screens/MatchHistory/MatchHistory';
 import Leaderboards from './screens/Leaderboards/Leaderboards';
 import ResetPassword from './screens/ResetPassword/ResetPassword';
 import { KeySkinApplier } from './features/skins/KeySkinApplier';
-import { BackgroundApplier } from './features/skins/BackgroundApplier';
+import { CustomThemeApplier } from './features/themes/CustomThemeApplier';
 import { ProfilePictureLoader } from './features/profile/ProfilePictureLoader';
 
 export default function App() {
   return (
     <AuthGate fallback={<GuestLoginPage />}>
       <KeySkinApplier />
-      <BackgroundApplier />
+      <CustomThemeApplier />
       <ProfilePictureLoader />
       <Routes>
         <Route path="/" element={<Home />} />
