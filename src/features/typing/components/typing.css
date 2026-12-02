@@ -632,6 +632,12 @@
   }
 }
 
+/* Letters picked with Ctrl/Option+Shift+arrow; Backspace removes them. */
+.tt-letter.is-selected {
+  background: var(--tt-selection, rgba(70, 110, 200, 0.35));
+  border-radius: 2px;
+}
+
 /* Colorblind Mode: the cursor uses ink, so it is never the same color as correct or
    missed letters (some themes' accents are blue or orange, like the colorblind pairs). */
 :root[data-colorblind] .tt {
