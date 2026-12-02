@@ -3,6 +3,7 @@ import { CHAT_MAX_LENGTH, type Emote } from '../../net/quickMatch'
 import { ProfilePicture } from '../../components/ProfilePicture/ProfilePicture'
 import { opponentProfile } from '../profile/profilePicture'
 import { useMyProfilePicture } from '../profile/useMyProfilePicture'
+import type { PlayerProfile } from './groupRace'
 import { EMOTE_BY_ID, EMOTE_SLOTS } from './emotes'
 import { useEmoteSlots } from './emoteSettings'
 
@@ -18,6 +19,7 @@ export function EmoteChat({
   active,
   closed = false,
   otherName,
+  profiles,
   canType = false,
   onSend,
 }: {
@@ -27,8 +29,10 @@ export function EmoteChat({
   active: boolean
   /** The room is gone (the opponent left or the chat timed out), so nobody can chat. */
   closed?: boolean
-  /** What to call the other player. Defaults to their profile name ("Friend" in a Custom Game lobby). */
+  /** What to call the other player when the server sent no names. Defaults to "Opponent". */
   otherName?: string
+  /** Name and picture of everyone in the room, by session id. With it each line shows who really sent it. */
+  profiles?: Record<string, PlayerProfile>
   /** Show the typing box (lobby and results, never during the race). Press T to start typing. */
   canType?: boolean
   /** Sends what was typed. Returns false when it was not sent (too fast), so the text stays. */
@@ -80,11 +84,12 @@ export function EmoteChat({
         )}
         {emotes.map((emote) => {
           const mine = emote.from === sessionId
+          const sender = profiles?.[emote.from]
           return (
             <li key={emote.n} className={`emote-chat__line${mine ? ' is-mine' : ''}`}>
-              <ProfilePicture pictureId={mine ? myPicture : opponent.picture} size="sm" />
+              <ProfilePicture pictureId={mine ? myPicture : (sender?.picture ?? opponent.picture)} size="sm" />
               <span className="emote-chat__body">
-                <span className="emote-chat__who">{mine ? 'You' : (otherName ?? opponent.name)}</span>
+                <span className="emote-chat__who">{mine ? 'You' : (sender?.name ?? otherName ?? opponent.name)}</span>
                 <span className="emote-chat__text">{emote.text ?? EMOTE_BY_ID[emote.id].label}</span>
               </span>
             </li>

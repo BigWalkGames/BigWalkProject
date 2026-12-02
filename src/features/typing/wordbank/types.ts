@@ -1,4 +1,4 @@
-import type { Word } from '../../../features/word-engine'
+import type { PlayerData, Word } from '../../../features/word-engine'
 export type WordBankSourceName = 'supabase' | 'server' | 'fallback'
 
 /**
@@ -13,4 +13,6 @@ export interface WordBankSource {
 export interface LoadedWordBank {
   words: string[]
   source: WordBankSourceName
+  /** The player's stats the bank was built from (before this match); null if not loaded. */
+  player: PlayerData | null
 }

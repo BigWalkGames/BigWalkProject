@@ -32,6 +32,16 @@
 
 .pp-word.is-correct .pp-block { background: var(--color-positive); }
 .pp-word.is-incorrect .pp-block { background: var(--color-negative); }
+/* Colorblind Mode: the strong correct color, so blocks stand out on the gray panel (3:1). */
+:root[data-colorblind] .pp-word.is-correct .pp-block { background: var(--color-positive-bright); }
+/* Mistake marks: missed words' blocks are striped, correct ones stay solid. */
+:root[data-feedback-marks] .pp-word.is-incorrect .pp-block {
+  background-image: repeating-linear-gradient(
+    45deg,
+    rgba(255, 255, 255, 0.6) 0 2px,
+    transparent 2px 4px
+  );
+}
 
 .versus-results {
   order: 5;
@@ -212,6 +222,11 @@
   min-width: 0;
 }
 
+/* Races with a progress list (more than two players): the words sit in the middle of the screen,
+   between the stats at the top and the hint at the bottom. */
+.versus-tt.is-group > .tt-words { grid-row: 2 / span 2; align-self: center; }
+.versus-tt.is-group > .tt-hint { grid-row: 4; align-self: end; }
+
 @media (max-width: 1099px) {
   .tt.versus-tt { grid-template-columns: minmax(0, 1fr); }
   .versus-tt > .tt-stats,
@@ -223,7 +238,9 @@
   .versus-tt > .tt-stats { grid-row: 1; }
   .versus-tt > .player-progress { grid-row: 2; }
   .versus-tt > .tt-hint { grid-row: 3; }
-  .versus-tt > .tt-words { grid-row: 4; }
+  .versus-tt > .tt-words,
+  .versus-tt.is-group > .tt-words { grid-row: 4; align-self: start; }
+  .versus-tt.is-group > .tt-hint { grid-row: 3; align-self: start; }
   .versus-tt > .versus-side { grid-row: 5; }
   .versus-tt > .versus-results { grid-row: 6; }
 }
@@ -370,18 +387,14 @@
     overflow: hidden;
     line-height: 1.35;
   }
-  .tt-results--compact .tt-stat--hero .tt-stat-value { font-size: 84px; }
-  .tt-results--compact .tt-results__summary .tt-stat-value { font-size: 40px; }
+  .tt-results--compact .tt-results__summary { --tt-hero-max: 84px; }
   .tt-results--compact .kb { --kb-key: 38px; --kb-px: 1.5px; }
-  .tt-results--compact .kb-key { font-size: 16px; }
 }
 @media (min-width: 1100px) and (max-height: 800px) {
   .tt-results--compact { --fs-chat: 20px; --fs-hud-label: 16px; gap: 20px; }
   .tt-results--compact .tt-results__col { gap: 10px; }
-  .tt-results--compact .tt-stat--hero .tt-stat-value { font-size: 64px; }
-  .tt-results--compact .tt-results__summary .tt-stat-value { font-size: 32px; }
+  .tt-results--compact .tt-results__summary { --tt-hero-max: 64px; }
   .tt-results--compact .kb { --kb-key: 32px; --kb-gap: 3px; }
-  .tt-results--compact .kb-key { font-size: 14px; }
   .tt-results--compact .tt-keys th, .tt-results--compact .tt-keys td { padding-block: 1px; }
 }
 
@@ -394,3 +407,88 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* Races with more than two players: a compact list while racing, standings at the end. */
+.player-list, .ranking { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.player-row, .ranking__row {
+  display: grid; align-items: center; gap: 4px 12px; padding: 8px 12px;
+  color: var(--color-ink); background: var(--color-light);
+  border: 3px solid var(--color-frame); border-radius: 10px;
+}
+.player-row { grid-template-columns: 2.2em minmax(0, 1fr) auto; padding: 5px 12px; gap: 3px 10px; }
+.player-row__place { font-size: 1.05em; opacity: 0.8; }
+.player-list__more { text-align: center; font-size: 0.85em; opacity: 0.7; }
+.player-row.is-me, .ranking__row.is-me { border-color: var(--player-color, var(--color-accent)); }
+.player-row.is-left { opacity: 0.5; }
+
+.player-row__who, .ranking__who { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.player-row__name, .ranking__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.player-row__stats, .ranking__numbers { display: flex; gap: 12px; white-space: nowrap; }
+.player-row__stats small { font-size: 0.7em; opacity: 0.7; }
+/* The race bar: a dark track with a bright fill, so how far each player is reads at a glance. */
+.player-row__bar {
+  grid-column: 1 / -1; height: 16px; padding: 2px; box-sizing: border-box;
+  background: var(--color-ink); border: 2px solid var(--color-frame); border-radius: 10px; overflow: hidden;
+}
+.player-row__bar > span {
+  display: block; height: 100%; min-width: 4px; border-radius: 4px;
+  background: var(--color-light); transition: width 0.25s linear;
+}
+/* Everyone's bar is in their own color. */
+.player-row .player-row__bar > span { background: var(--color-light); }
+.player-row.is-me .player-row__bar > span { background: var(--color-accent); }
+.ranking__row { grid-template-columns: 3em minmax(0, 1fr) auto; }
+.ranking__place { font-size: 1.2em; }
+.ranking { gap: 12px; }
+.ranking__rest { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ranking__row { padding: 6px 12px; }
+
+/* The podium: 2nd | 1st | 3rd, the winner highest. Nothing scrolls. */
+.podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 10px; }
+.podium__spot {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 8px;
+  color: var(--color-ink); background: var(--color-light);
+  border: 3px solid var(--color-frame); border-radius: 12px; min-width: 0;
+}
+.podium__spot.is-place-1 { min-height: 168px; background: var(--color-accent); border-color: var(--color-ink); }
+.podium__spot.is-place-2 { min-height: 144px; }
+.podium__spot.is-place-3 { min-height: 126px; }
+.podium__spot.is-me:not(.is-place-1) { border-color: var(--player-color, var(--color-accent)); }
+.podium__place { font-size: 1.5em; line-height: 1; }
+.podium__spot.is-place-1 .podium__place { font-size: 1.9em; }
+.podium__name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.podium__spot .ranking__numbers { flex-wrap: wrap; justify-content: center; gap: 2px 10px; }
+.look-chip--wide { width: 72px; }
+
+/* ---- Winner, and everyone's color ---- */
+/* The winner's row is filled and outlined, like the winner's card in a 1v1 (no animation). */
+.player-row.is-winner, .ranking__row.is-win {
+  color: var(--color-ink);
+  background: var(--color-accent);
+  border-color: var(--color-ink);
+}
+.player-row.is-winner .player-row__bar, .player-card.is-winner:not(.has-color) .race-bar { background: var(--color-ink); }
+/* A player's color and pattern show on their progress bar: the track holds a dimmed copy of the
+   look and the fill is the look at full strength. */
+.has-color .race-bar,
+.player-row.has-color .player-row__bar {
+  background: linear-gradient(rgba(28, 20, 16, 0.55), rgba(28, 20, 16, 0.55)), var(--player-bar);
+}
+.has-color .race-bar > span,
+.player-row.has-color .player-row__bar > span {
+  background: var(--player-bar);
+  box-shadow: 0 0 0 2px var(--color-ink);
+}
+/* In standings and the lobby the look shows as a small bar chip. */
+.look-chip {
+  display: inline-block; width: 48px; height: 14px; flex: none; box-sizing: border-box;
+  background: var(--player-bar, transparent); border: 2px solid var(--color-ink); border-radius: 7px;
+}
+/* The same bar in a 1v1 card (you: accent, them: light, unless they have a color). */
+.race-bar {
+  flex: 0 0 100%; height: 18px; padding: 2px; box-sizing: border-box;
+  background: var(--color-ink); border: 2px solid var(--color-frame); border-radius: 8px; overflow: hidden;
+}
+.race-bar > span { display: block; height: 100%; min-width: 4px; border-radius: 4px; background: var(--color-light); transition: width 0.25s linear; }
+.player-card.is-me-card:not(.has-color) .race-bar > span { background: var(--color-accent); }
+.player-card.is-winner:not(.has-color) .race-bar > span { background: var(--color-light); }

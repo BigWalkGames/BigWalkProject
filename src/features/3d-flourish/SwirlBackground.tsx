@@ -4,6 +4,7 @@ import type { SwirlWorkerMessage } from './swirl.worker'
 import { usePrefersReducedMotion } from './usePrefersReducedMotion'
 import { BACKGROUND_PARTS, type BackgroundColors } from '../skins/backgroundColors'
 import { useMyBackgroundColors } from '../skins/useMyBackgroundColors'
+import { useTheme } from '../themes/themeSettings'
 import './SwirlBackground.css'
 
 /** Design tokens for bands 0-3 (see swirl.ts), with fallbacks. */
@@ -46,6 +47,8 @@ export function SwirlBackground({
   const moving = animated && !reducedMotion
   // A Member's background colors. A new pick redraws the swirl right away.
   const custom = useMyBackgroundColors()
+  // Picking a color theme (Settings > Theme) redraws the swirl in the new colors.
+  const theme = useTheme()
 
   useEffect(() => {
     const box = boxRef.current
@@ -125,7 +128,7 @@ export function SwirlBackground({
       observer.disconnect()
       canvas.remove()
     }
-  }, [variant, moving, custom])
+  }, [variant, moving, custom, theme])
 
   return <div ref={boxRef} className="swirl-bg" aria-hidden="true" />
 }

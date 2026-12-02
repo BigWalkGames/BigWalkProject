@@ -11,6 +11,8 @@ import { signOut } from '../../hooks/auth/authActions';
 import { GuestUpgrade } from './GuestUpgrade';
 import { ProfilePicture } from '../../components/ProfilePicture/ProfilePicture';
 import { ProfilePicturePicker } from '../../features/profile/ProfilePicturePicker';
+import { PlayerColorPicker } from '../../features/profile/PlayerColorPicker';
+import { PlayerLookPicker } from '../../features/profile/PlayerLookPicker';
 import { useMyProfilePicture } from '../../features/profile/useMyProfilePicture';
 import { KeySkinPicker } from '../../features/skins/KeySkinPicker';
 import { BackgroundPicker } from '../../features/skins/BackgroundPicker';
@@ -80,6 +82,8 @@ export default function Account() {
           {activeTab === 'profile' && (
             <>
               <ProfilePicturePicker />
+              <PlayerColorPicker />
+              <PlayerLookPicker />
 
               {isGuest ? (
                 <div className="account__create">

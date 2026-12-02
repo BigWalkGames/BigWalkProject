@@ -76,3 +76,7 @@ export default defineConfig([
 ])
 
 ```
+
+## Third-party notices
+
+The word list comes from a third-party source with its own license terms. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

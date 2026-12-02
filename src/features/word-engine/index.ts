@@ -2,6 +2,7 @@
 export {
     BACKSPACE,
     DEFAULT_CONFIG,
+    buildSharedWordBank,
     buildWordBank,
     classifyBigram,
     cleanKeystrokes,
@@ -9,10 +10,13 @@ export {
     getFeedback,
     getWordBank,
     pickMode,
+    targetWeight,
     updateStats,
 } from './engine'
 export type {
     Baselines,
+    BigramSchedule,
+    BigramStats,
     BigramClass,
     BuiltWordBank,
     CleanedSamples,
@@ -20,8 +24,10 @@ export type {
     ItemStats,
     Keystroke,
     Mode,
+    PendingBatch,
     PlayerData,
     PlayerFeedback,
+    SharedWordBank,
     WordEngineConfig,
 } from './engine'
 export { words } from './words'

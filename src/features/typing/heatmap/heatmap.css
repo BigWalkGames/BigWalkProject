@@ -6,7 +6,14 @@
   --kb-gap: 4px;
   --kb-px: 2px; /* one keyframe.png pixel on screen */
 
-  --kb-key: 48px; /* key size */
+  --kb-key: 53px; /* key size */
+
+  /* Fixed keys: gold like the corrected letters, but light enough for the key's
+     letter to stay readable on it. Colorblind Mode uses its correct color instead,
+     since its missed colors include amber. */
+  --heat-fixed: #d9ae47;
+
+  position: relative; /* for the bigram arrows */
 
   display: grid;
   grid-template-columns: repeat(var(--kb-cols), var(--kb-key));
@@ -21,7 +28,7 @@
   --key-px: var(--kb-px);
   aspect-ratio: 1;
   color: var(--skin-label, var(--color-frame));
-  font-size: 20px;
+  font-size: calc(var(--kb-key) * 0.76); /* letters at the same scale as KeyCap (30px on 35px) */
   line-height: 1;
   text-transform: uppercase;
 }
@@ -29,6 +36,12 @@
 /* The space bar spans several columns; it takes its height from the row. */
 .kb-key--space {
   aspect-ratio: auto;
+}
+
+/* A key held down on the real keyboard: pushed down a little and slightly darker. */
+.kb-key.is-pressed {
+  transform: translateY(calc(var(--key-px) * 1.5));
+  filter: brightness(0.82);
 }
 
 /* Keys the test never uses (modifier positions) are grayed out, untextured. */
@@ -44,18 +57,103 @@
    like the Figma. padding-bottom lifts the letter 2px. */
 .kb-key__label {
   position: absolute;
-  inset: 14%;
+  inset: 0%;
   display: grid;
   place-items: center;
   padding-bottom: 4px;
   border-radius: 50%;
 }
 
-.kb-key--heat .kb-key__label {
-  background: color-mix(in srgb, var(--heat) 80%, transparent);
+/* Red: a letter on the key was left wrong, or the key is in a Missed bigram. */
+.kb-key--missed .kb-key__label {
+  background: color-mix(in srgb, var(--heat-negative, var(--color-negative)) 80%, transparent);
+}
+
+/* Gold: the key's misses were all fixed. */
+.kb-key--fixed .kb-key__label {
+  background: color-mix(in srgb, var(--heat-fixed) 80%, transparent);
+}
+
+/* Green: the key is in an Improved bigram. */
+.kb-key--improved .kb-key__label {
+  background: color-mix(in srgb, var(--heat-positive, var(--tt-positive, var(--color-positive))) 80%, transparent);
+}
+
+:root[data-colorblind] .kb {
+  --heat-fixed: var(--heat-positive);
 }
 
 .kb-key--space .kb-key__label {
   inset: 14% 4%;
   border-radius: 999px;
+}
+
+/* Mistake marks: red keys get diagonal stripes over their tint. */
+:root[data-feedback-marks] .kb-key--missed .kb-key__label {
+  background-image: repeating-linear-gradient(
+    45deg,
+    rgba(0, 0, 0, 0.45) 0 3px,
+    transparent 3px 7px
+  );
+}
+
+/* Curved arrows from the first key to the second of each bigram: Missed in short red
+   dashes, Improved solid, fading yellow to green. Shapes are in KeyboardHeatmap.tsx. */
+.kb-arrows {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.kb-arrows__halo {
+  fill: none;
+  stroke: var(--color-light);
+  stroke-width: 7;
+  stroke-linecap: round;
+  opacity: 0.9;
+}
+
+.kb-arrows__line {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+/* Missed: short dashes (the halo too, so the gaps show). */
+.kb-arrows--missed .kb-arrows__line {
+  stroke: var(--heat-negative, var(--color-negative));
+  stroke-dasharray: 5 6;
+}
+
+.kb-arrows--missed .kb-arrows__halo {
+  stroke-dasharray: 5 6;
+}
+
+/* Improved: solid; the stroke is the yellow-to-green gradient set in the component. */
+.kb-arrows__stop--from {
+  stop-color: var(--heat-fixed);
+}
+
+.kb-arrows__stop--to {
+  stop-color: var(--heat-positive, var(--color-positive-bright));
+}
+
+/* Arrowheads get the same light border as the stems' halo (about 2px each side). */
+.kb-arrows__head--missed,
+.kb-arrows__head--improved {
+  stroke: var(--color-light);
+  stroke-width: 2.7;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+
+.kb-arrows__head--missed {
+  fill: var(--heat-negative, var(--color-negative));
+}
+
+.kb-arrows__head--improved {
+  fill: var(--heat-positive, var(--color-positive-bright));
 }

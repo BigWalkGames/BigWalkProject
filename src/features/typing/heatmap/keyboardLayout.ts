@@ -1,3 +1,5 @@
+import type { SoundName } from '../../audio/sound'
+
 /**
  * One key on the heatmap keyboard.
  * - `char`: the character the key types, matching TestResult.perKey keys
@@ -32,3 +34,36 @@ export const KEYBOARD_ROWS: KeySpec[][] = [
     blank('rctrl'),
   ],
 ]
+
+const CODE_TO_ID: Record<string, string> = {
+  Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Space: 'space',
+  Escape: 'esc', Backspace: 'bksp',
+  ShiftLeft: 'lshift', ShiftRight: 'rshift',
+  ControlLeft: 'lctrl', ControlRight: 'rctrl',
+  MetaLeft: 'lmeta', MetaRight: 'rmeta',
+  AltLeft: 'lalt', AltRight: 'ralt',
+}
+
+/**
+ * The heatmap key (KeySpec.id) for a physical key, from KeyboardEvent.code (e.g.
+ * "KeyQ", "ShiftLeft"), so a key lights up where it sits on the drawn QWERTY board
+ * whatever the player's layout. Undefined for keys the heatmap doesn't draw.
+ */
+export function keyIdForCode(code: string): string | undefined {
+  const letter = /^Key([A-Z])$/.exec(code)
+  if (letter) return letter[1].toLowerCase()
+  const digit = /^Digit([0-9])$/.exec(code)
+  if (digit) return digit[1]
+  return CODE_TO_ID[code]
+}
+
+/**
+ * The typing game's sound for a heatmap key (KeySpec.id): the same names the game
+ * plays through playSound, so changing those sounds changes these too. Keys the
+ * game doesn't type (Shift, Ctrl, Esc...) are silent.
+ */
+export function soundForKeyId(id: string): SoundName | null {
+  if (id === 'space') return 'space'
+  if (id === 'bksp') return 'backspace'
+  return id.length === 1 ? 'key' : null
+}
