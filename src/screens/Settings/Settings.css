@@ -411,10 +411,6 @@
   border-radius: 8px;
 }
 
-/* .settings-keybind .keycap__label {
-  transform: translateY(-1px);
-} */
-
 .settings-keybind:focus-visible,
 .settings-keybind.is-listening {
   outline: 3px solid var(--color-accent);
