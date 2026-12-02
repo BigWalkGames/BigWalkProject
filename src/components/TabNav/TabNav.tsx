@@ -2,6 +2,7 @@ import { useHotkeys } from '../../hooks/useHotkeys';
 import { playSound } from '../../features/audio/sound';
 import { useKeysDown } from '../../hooks/useKeysDown';
 import { KeyCap } from '../KeyCap/KeyCap';
+import { keyLabel, useKeybinds } from '../../features/keybinds/keybinds';
 import './TabNav.css';
 
 export type Tab = { id: string; label: string };
@@ -15,8 +16,17 @@ type TabNavProps = {
 };
 
 /** Q / E keycaps flip between the tabs; the tabs are also clickable. */
-export function TabNav({ tabs, active, onChange, label = 'Sections', hotkeysEnabled = true }: TabNavProps) {
-  const index = Math.max(0, tabs.findIndex((t) => t.id === active));
+export function TabNav({
+  tabs,
+  active,
+  onChange,
+  label = 'Sections',
+  hotkeysEnabled = true,
+}: TabNavProps) {
+  const index = Math.max(
+    0,
+    tabs.findIndex((t) => t.id === active),
+  );
 
   // Switching tabs plays the menu move click (not select).
   const select = (id: string) => {
@@ -30,14 +40,20 @@ export function TabNav({ tabs, active, onChange, label = 'Sections', hotkeysEnab
     if (next) select(next.id);
   };
 
-  useHotkeys({ q: () => go(-1), e: () => go(1) }, { enabled: hotkeysEnabled, sound: false });
-  const keysDown = useKeysDown(['q', 'e']);
+  const binds = useKeybinds();
+  const prevKey = binds['tabs.prev'];
+  const nextKey = binds['tabs.next'];
+  useHotkeys(
+    { [prevKey]: () => go(-1), [nextKey]: () => go(1) },
+    { enabled: hotkeysEnabled, sound: false },
+  );
+  const keysDown = useKeysDown([prevKey, nextKey]);
 
   return (
     <nav className="tab-nav" aria-label={label}>
       <span className="tab-nav__keys" aria-hidden="true">
-        <KeyCap label="Q" size="sm" pressed={keysDown.has('q')} />
-        <KeyCap label="E" size="sm" pressed={keysDown.has('e')} />
+        <KeyCap label={keyLabel(prevKey)} size="sm" pressed={keysDown.has(prevKey)} />
+        <KeyCap label={keyLabel(nextKey)} size="sm" pressed={keysDown.has(nextKey)} />
       </span>
 
       <div className="tab-nav__tabs" role="tablist">
@@ -48,8 +64,7 @@ export function TabNav({ tabs, active, onChange, label = 'Sections', hotkeysEnab
             role="tab"
             aria-selected={tab.id === active}
             className={`tab-nav__tab${tab.id === active ? ' is-active' : ''}`}
-            onClick={() => select(tab.id)}
-          >
+            onClick={() => select(tab.id)}>
             {tab.label}
           </button>
         ))}

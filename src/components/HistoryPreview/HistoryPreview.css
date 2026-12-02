@@ -58,7 +58,7 @@
 }
 
 .history-preview__row:nth-child(even) {
-  background: var(--color-place-other);
+  background: var(--color-outline-light); /* same stripes as the History table, follows the theme */
 }
 
 .history-preview__date {
@@ -102,6 +102,5 @@
   animation-delay: calc(var(--row-i, 0) * 70ms);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .history-preview__row { animation: none; }
-}
+/* Reduced motion: Motion Reduction setting or the device asks (see accessibilitySettings.ts). */
+:root[data-reduce-motion] .history-preview__row { animation: none; }
