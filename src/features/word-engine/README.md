@@ -110,6 +110,7 @@ Stats live in `word_engine.player_data`, one row per player. Clients have no dir
 | `cleanKeystrokes` | `log: Keystroke[]`, `config = DEFAULT_CONFIG` | `CleanedSamples` | Filters one match's raw keystrokes into usable samples. Drops backspaces, retypes, word starts, spaces, errors that follow another error, and long pauses. |
 | `updateStats` | `player: PlayerData`, `samples: CleanedSamples`, `config = DEFAULT_CONFIG` | `PlayerData` | Folds a match's samples into the player's per-bigram and per-key stats. Returns a new object. `netWpm` and `netAccuracy` are left unchanged. |
 | `buildWordBank` | Same as `getWordBank` | `BuiltWordBank` | The same bank plus how it was built: `targeted` and `natural` words, `mode`, `netWpm`, and `focusedBigrams`. |
+| `buildSharedWordBank` | `words: Word[]` (sorted by rank), `count: number`, `players: (PlayerData \| null)[]`, `recentWords: ReadonlySet<string> = new Set()`, `config = DEFAULT_CONFIG` | `SharedWordBank` | One bank for a versus match that targets the bigrams the players miss most on average (see [Shared bank](#shared-bank-for-versus-matches)). Returns `words` in play order, plus `targeted` and `natural`. Pass `null` for a Guest. |
 | `getFeedback` | `player: PlayerData`, `config = DEFAULT_CONFIG` | `PlayerFeedback` | Weakest 5 bigrams, average latency per bigram class, and accuracy per hand. Empty lists until enough data exists. |
 
 ### Mode
@@ -237,6 +238,17 @@ In speed mode:
 6. The bank is put in play order: the common words, shuffled, divide the shuffled targeted words into runs of at most **2** (`maxTargetedRun`), placed at random. Players get the same amount of practice without a long stretch of hard words. If there are too few common words for that (a very high `targetedRatio`), runs are as short as the counts allow.
 
 In cold start and beginner mode, the whole bank comes from step 5.
+
+### Shared bank for versus matches
+
+`buildSharedWordBank` builds one bank for every player in a match (P49). It follows the same steps, except that a bigram's target weight in step 3 is the **mean** of the players' target weights:
+
+- Each player's weight is measured against their own class baselines, so a fast player and a slow player average fairly.
+- A bigram that both players miss gets about twice the pull of one that only one player misses.
+- A player who would get common words only in a solo bank adds 0. That covers a Guest (passed as `null`, since the server can't read their stats from the browser), a new Member, cold start and beginner mode. The bank then targets only the other player's weak bigrams.
+- If no player adds weight, the whole bank comes from step 5.
+
+The engine doesn't record a versus match. Whether Quick Match keystrokes should feed `updateStats` hasn't been decided.
 
 ### Review schedule
 
