@@ -403,12 +403,17 @@
 }
 
 .settings-keybind {
+  font: inherit;
   padding: 0;
   border: 0;
   background: none;
   cursor: pointer;
   border-radius: 8px;
 }
+
+/* .settings-keybind .keycap__label {
+  transform: translateY(-1px);
+} */
 
 .settings-keybind:focus-visible,
 .settings-keybind.is-listening {
