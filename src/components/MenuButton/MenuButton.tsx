@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { KeyCap } from '../KeyCap/KeyCap';
 import { playSound } from '../../features/audio/sound';
 import { menuMoveSound } from '../../features/audio/menuSounds';
+import { keyLabel, useKeybinds, type ActionId } from '../../features/keybinds/keybinds';
 import './MenuButton.css';
 
 type MenuIcon = {
@@ -19,7 +20,8 @@ export type MenuIconState = {
 };
 
 type MenuButtonProps = {
-  hotkey: string;
+  hotkey?: string;
+  action?: ActionId;
   children: React.ReactNode;
   icon?: MenuIcon;
   /**
@@ -32,7 +34,17 @@ type MenuButtonProps = {
   onClick?: () => void;
 };
 
-export function MenuButton({ hotkey, children, icon, iconScene, to, onClick }: MenuButtonProps) {
+export function MenuButton({
+  hotkey: fixedHotkey,
+  action,
+  children,
+  icon,
+  iconScene,
+  to,
+  onClick,
+}: MenuButtonProps) {
+  const binds = useKeybinds();
+  const hotkey = action ? keyLabel(binds[action]) : (fixedHotkey ?? '');
   const [hovered, setHovered] = useState(false);
   const [pressed, setPressed] = useState(false);
 
