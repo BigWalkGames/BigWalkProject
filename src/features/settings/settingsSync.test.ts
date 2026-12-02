@@ -60,6 +60,7 @@ class FakeSettingsSupabase {
 const REMOTE = {
   typing: { caretSpeed: 'slow', smoothLines: false },
   emotes: { up: 'gl', left: 'hf', right: 'lol', down: 'thanks' },
+  keybinds: { 'home.solo': 'x' },
 };
 
 // The stores and the sync module keep state at module level, so each test loads fresh copies.
@@ -71,8 +72,9 @@ async function setUp(prefs: Prefs | null = null) {
   const typing = await import('../typing/typingSettings');
   const emotes = await import('../versus/emoteSettings');
   const audio = await import('../audio/audioSettings');
+  const keybinds = await import('../keybinds/keybinds');
   sync.startSettingsSync();
-  return { fake, typing, emotes, audio };
+  return { fake, typing, emotes, audio, keybinds };
 }
 
 let storage: Map<string, string>;
@@ -86,13 +88,17 @@ beforeEach(() => {
 
 describe('settings sync', () => {
   it('uploads both sections on a first sign-in', async () => {
-    const { fake, typing, emotes } = await setUp(null);
+    const { fake, typing, emotes, keybinds } = await setUp(null);
     fake.signIn();
     await vi.runAllTimersAsync();
 
     expect(fake.reads).toBe(1);
     expect(fake.saves).toEqual([
-      { typing: typing.getTypingSettings(), emotes: emotes.getEmoteSlots() },
+      {
+        typing: typing.getTypingSettings(),
+        emotes: emotes.getEmoteSlots(),
+        keybinds: keybinds.getKeybinds(),
+      },
     ]);
   });
 
@@ -182,7 +188,7 @@ describe('settings sync', () => {
   });
 
   it("uploads a guest's settings when they upgrade to a member", async () => {
-    const { fake, typing, emotes } = await setUp(null);
+    const { fake, typing, emotes, keybinds } = await setUp(null);
     fake.signInAsGuest();
     typing.setTypingSettings({ caretSpeed: 'slow', smoothLines: false });
     emotes.setEmoteSlot('up', 'gl');
@@ -194,7 +200,11 @@ describe('settings sync', () => {
 
     expect(fake.reads).toBe(1);
     expect(fake.saves).toEqual([
-      { typing: { caretSpeed: 'slow', smoothLines: false }, emotes: emotes.getEmoteSlots() },
+      {
+        typing: { caretSpeed: 'slow', smoothLines: false },
+        emotes: emotes.getEmoteSlots(),
+        keybinds: keybinds.getKeybinds(),
+      },
     ]);
     expect(emotes.getEmoteSlots().up).toBe('gl');
   });
@@ -305,6 +315,7 @@ describe('settings sync', () => {
         {
           typing: { caretSpeed: 'off', smoothLines: true },
           emotes: expect.objectContaining({ up: 'gg' }),
+          keybinds: expect.any(Object),
         },
       ]);
       expect(storage.get('bigwalk.settingsOwner')).toBe('guest-2');
@@ -317,5 +328,26 @@ describe('settings sync', () => {
     await vi.runAllTimersAsync();
 
     expect(storage.get('bigwalk.settingsOwner')).toBe('member-1');
+  });
+
+  it('saves keybind edits to the account', async () => {
+    const { fake, keybinds } = await setUp(REMOTE);
+    fake.signIn();
+    await vi.runAllTimersAsync();
+
+    keybinds.setKeybind('tabs.next', 'p');
+    await vi.runAllTimersAsync();
+    expect(fake.saves).toEqual([{ keybinds: keybinds.getKeybinds() }]);
+  });
+
+  it('gives a new guest the default keybinds', async () => {
+    const { fake, keybinds } = await setUp(null);
+    fake.signInAsGuest('guest-1');
+    keybinds.setKeybind('home.solo', 'x');
+    await vi.runAllTimersAsync();
+
+    fake.signOut();
+    fake.signInAsGuest('guest-2');
+    expect(keybinds.getKeybinds()).toEqual(keybinds.DEFAULT_KEYBINDS);
   });
 });

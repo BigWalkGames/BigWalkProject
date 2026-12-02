@@ -2,7 +2,8 @@ import { ProfilePicture } from '../../components/ProfilePicture/ProfilePicture'
 import { useAuth } from '../../hooks/auth/useAuth'
 import { menuMoveSound } from '../audio/menuSounds'
 import { playSound } from '../audio/sound'
-import { PROFILE_PICTURES, setProfilePicture, type ProfilePictureId } from './profilePicture'
+import { PROFILE_PICTURES, type ProfilePictureId } from './profilePicture'
+import { chooseProfilePicture } from './profilePictureSync'
 import { useMyProfilePicture } from './useMyProfilePicture'
 import './ProfilePicturePicker.css'
 
@@ -13,11 +14,11 @@ const CHOICES: { id: ProfilePictureId | null; label: string }[] = [
 
 /**
  * "Change profile picture" on the Account Profile tab. Picking one updates every
- * screen showing the player's picture right away (saved in this browser for now;
- * see profilePicture.ts for the M8 database TODO).
+ * screen showing the player's picture right away, and saves it to a Member's
+ * account (see profilePictureSync.ts).
  */
 export function ProfilePicturePicker() {
-  const { user } = useAuth()
+  const { user, isMember } = useAuth()
   const selected = useMyProfilePicture()
 
   return (
@@ -34,7 +35,7 @@ export function ProfilePicturePicker() {
             title={label}
             onClick={() => {
               playSound('menuSelect')
-              setProfilePicture(user?.id ?? 'local', id)
+              void chooseProfilePicture(user?.id ?? 'local', id, isMember)
             }}
             {...menuMoveSound}
           >

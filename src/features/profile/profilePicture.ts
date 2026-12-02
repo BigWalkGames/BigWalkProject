@@ -30,13 +30,10 @@ export function profilePicture(id: string | null | undefined) {
 }
 
 /*
- * Each account's chosen picture, saved in this browser only, keyed by user id so
- * two accounts on one computer don't share a picture.
- *
- * TODO(supabase): M8 (Profile picture) moves this to the account: load the
- * Member's picture from the profiles table at log-in, and save it through the
- * profile picture route in setProfilePicture. Until then a new device or browser
- * starts with the default.
+ * Each account's chosen picture in this browser, keyed by user id so two
+ * accounts on one computer don't share a picture. For Members this is a cache
+ * of the picture saved on their account (see profilePictureSync.ts); Guests
+ * only have this copy.
  */
 const STORAGE_KEY = 'bigwalk.profilePictures'
 
