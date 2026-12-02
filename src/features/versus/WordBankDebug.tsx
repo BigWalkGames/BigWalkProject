@@ -5,7 +5,7 @@ import { countOwners, markWord, wordOwners } from './bankMarks';
 import type { WordBankDebug as WordBankDebugData } from '../../net/quickMatch';
 import './WordBankDebug.css';
 
-/** Fixed debug colors by player slot, so the two players are always easy to tell apart. */
+/** Fixed debug colors by player slot, so players are always easy to tell apart (up to 8, the group cap). */
 const SLOT_COLORS = ['orange', 'blue', 'green', 'pink', 'purple', 'teal', 'red', 'gold'].map((id) => playerColor(id).hex);
 /** Words of the bank shown in the preview: about what a fast player reaches in a match. */
 const PREVIEW_WORDS = 60;
@@ -121,7 +121,7 @@ export function WordBankDebug({ data, words, players, profiles, sessionId }: Pro
 
           <section className="wbd-section">
             <h3 className="wbd-heading">Bank preview: first {Math.min(PREVIEW_WORDS, words.length)} words</h3>
-            <p className="wbd-note">Boxed words were targeted. Colored letters are a player's target bigrams; striped letters are both players'.</p>
+            <p className="wbd-note">Boxed words were targeted. Colored letters are a player's target bigrams; striped letters are more than one player's.</p>
             <p className="wbd-preview">
               {words.slice(0, PREVIEW_WORDS).map((word, i) => (
                 <span
