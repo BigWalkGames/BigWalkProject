@@ -18,7 +18,7 @@ const KEY_GAP = 67
 const PLUS_SIZE = (100 * 72) / 100
 
 /**
- * The 3D Home hero: the B!GWALK logo above the F + J keys.
+ * The 3D Home hero: the B!TGRAM (Bitgram) logo above the F + J keys.
  * `fallback` (the 2D hero) shows if WebGL isn't available.
  * Lazy-load this component so three.js only downloads when Home opens.
  */
