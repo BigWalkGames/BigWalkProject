@@ -67,7 +67,7 @@ const LETTER = /^[a-z]$/
  * right after the other. Pairs split by a backspace and retype aren't
  * adjacent on the board, so they don't produce fake bigrams like "ee".
  */
-function* bigramPairs(keystrokes: Keystroke[]): Generator<[Keystroke, Keystroke]> {
+export function* bigramPairs(keystrokes: Keystroke[]): Generator<[Keystroke, Keystroke]> {
   for (let i = 1; i < keystrokes.length; i += 1) {
     const prev = keystrokes[i - 1]
     const curr = keystrokes[i]
@@ -112,6 +112,21 @@ export function computeBigramLatency(keystrokes: Keystroke[]): number | null {
     count += 1
   }
   return count === 0 ? null : total / count
+}
+
+/**
+ * Average ms between the two letters of each bigram, by bigram: clean attempts only
+ * (both right), or every attempt with `includeMisses`.
+ */
+export function computeBigramLatencies(keystrokes: Keystroke[], includeMisses = false): Record<string, number> {
+  const totals = new Map<string, { ms: number, count: number }>()
+  for (const [prev, curr] of bigramPairs(keystrokes)) {
+    if (!includeMisses && (!prev.correct || !curr.correct)) continue
+    const pair = prev.expected + curr.expected
+    const total = totals.get(pair) ?? { ms: 0, count: 0 }
+    totals.set(pair, { ms: total.ms + curr.t - prev.t, count: total.count + 1 })
+  }
+  return Object.fromEntries([...totals].map(([pair, { ms, count }]) => [pair, ms / count]))
 }
 
 export function computeResult(params: {

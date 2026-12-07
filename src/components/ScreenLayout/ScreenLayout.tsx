@@ -24,6 +24,11 @@ type ScreenLayoutProps = {
    * legends and Back on the right (see useGameplayHeader), and no footer Back.
    */
   header?: 'standard' | 'gameplay';
+  /**
+   * Ask before leaving (Esc or Back). For a match in progress, where one stray Esc would
+   * forfeit it. The question has Stay (Esc) and Leave (Enter).
+   */
+  confirmLeave?: boolean;
   children: React.ReactNode;
 };
 
@@ -37,6 +42,7 @@ export function ScreenLayout({
   background = 'faded',
   backDisabled = false,
   header = 'standard',
+  confirmLeave = false,
   children,
 }: ScreenLayoutProps) {
   const navigate = useNavigate();
@@ -44,9 +50,23 @@ export function ScreenLayout({
   const [shortcuts, setShortcuts] = useState<HTMLElement | null>(null);
   const gameplay = header === 'gameplay';
 
-  useHotkeys(showBack ? { escape: () => navigate(backTo) } : {}, {
-    enabled: !backDisabled,
-  });
+  const [asking, setAsking] = useState(false);
+  const confirming = asking && confirmLeave; // the question goes away when the match ends
+
+  // Esc: with confirmLeave the first press asks, and pressing it again means Stay.
+  useHotkeys(
+    showBack
+      ? {
+          escape: () => {
+            if (confirming) setAsking(false);
+            else if (confirmLeave) setAsking(true);
+            else navigate(backTo);
+          },
+          ...(confirming ? { enter: () => navigate(backTo) } : {}),
+        }
+      : {},
+    { enabled: !backDisabled },
+  );
 
   const hasHeader = Boolean(title || headerLeft || headerRight || gameplay);
   const hasFooter = (showBack && !gameplay) || Boolean(footer);
@@ -55,6 +75,10 @@ export function ScreenLayout({
     showBack &&
     (backDisabled ? (
       <NavButton hotkey="esc" disabled>
+        Back
+      </NavButton>
+    ) : confirmLeave ? (
+      <NavButton hotkey="esc" onClick={() => setAsking(true)}>
         Back
       </NavButton>
     ) : (
@@ -92,6 +116,23 @@ export function ScreenLayout({
           {children}
         </GameplayHeaderContext>
       </div>
+
+      {confirming && (
+        <div className="screen__confirm" role="alertdialog" aria-modal="true" aria-label="Leave the match?">
+          <div className="screen__confirm-box">
+            <p className="screen__confirm-title">Leave the match?</p>
+            <p className="screen__confirm-text">If you leave now, you forfeit.</p>
+            <div className="screen__confirm-buttons">
+              <NavButton hotkey="esc" onClick={() => setAsking(false)}>
+                Stay
+              </NavButton>
+              <NavButton hotkey="↵" onClick={() => navigate(backTo)}>
+                Leave
+              </NavButton>
+            </div>
+          </div>
+        </div>
+      )}
 
       {hasFooter && (
         <footer className="screen__footer">

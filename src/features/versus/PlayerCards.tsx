@@ -3,6 +3,8 @@ import { ProfilePicture } from '../../components/ProfilePicture/ProfilePicture'
 import { computeNetWpm } from '../typing/stats/computeStats'
 import { opponentProfile } from '../profile/profilePicture'
 import { useMyProfilePicture } from '../profile/useMyProfilePicture'
+import { colorStyle } from '../profile/playerColor'
+import { raceFraction, type PlayerProfile } from './groupRace'
 
 type Counts = { typed: number; correct: number; errors: number }
 type Official = { wpm: number; accuracy: number } // accuracy as a percent (0-100)
@@ -24,6 +26,9 @@ export function PlayerCards({
   myOfficial,
   theirOfficial,
   winner,
+  theirProfile: given,
+  myProfile,
+  totalChars = 0,
 }: {
   racing: boolean
   startedAt: number | null
@@ -33,10 +38,16 @@ export function PlayerCards({
   myOfficial?: Official
   theirOfficial?: Official
   winner: 'me' | 'them' | null
+  /** The opponent's name and picture from the server. Without it (an older server) they are "Opponent". */
+  theirProfile?: { name: string; picture: string | null; color?: string | null; pattern?: string | null; accent?: string | null }
+  /** Your own color and pattern as the server settled them. */
+  myProfile?: Pick<PlayerProfile, 'color' | 'pattern' | 'accent'>
+  /** Length of the text, for the progress bars under the cards. */
+  totalChars?: number
 }) {
   const [now, setNow] = useState(0)
   const myPicture = useMyProfilePicture()
-  const theirProfile = opponentProfile()
+  const theirProfile = given ?? opponentProfile()
 
   useEffect(() => {
     if (!racing) return
@@ -56,8 +67,8 @@ export function PlayerCards({
 
   return (
     <div className="player-cards">
-      <Card side="me" name="You" picture={myPicture} stats={mine} isWinner={winner === 'me'} />
-      <Card side="them" name={theirProfile.name} picture={theirProfile.picture} stats={theirs} isWinner={winner === 'them'} />
+      <Card side="me" name="You" picture={myPicture} stats={mine} isWinner={winner === 'me'} progress={raceFraction(me.correct, totalChars)} look={myProfile} />
+      <Card side="them" name={theirProfile.name} picture={theirProfile.picture} stats={theirs} isWinner={winner === 'them'} progress={raceFraction(opponent.correct, totalChars)} look={given} />
     </div>
   )
 }
@@ -68,6 +79,8 @@ function Card({
   picture,
   stats,
   isWinner,
+  progress,
+  look,
 }: {
   /** Matches the result box this card turns into at the end of the match (see useMatchEndMorph). */
   side: 'me' | 'them'
@@ -75,9 +88,11 @@ function Card({
   picture: string | null
   stats?: Official
   isWinner: boolean
+  progress: number
+  look?: { color?: string | null; pattern?: string | null; accent?: string | null }
 }) {
   return (
-    <div className={`player-card${isWinner ? ' is-winner' : ''}`} aria-label={`${name} stats`} data-morph={`card-${side}`}>
+    <div className={`player-card${look?.color ? ' has-color' : ''}${side === 'me' ? ' is-me-card' : ''}${isWinner ? ' is-winner' : ''}`} aria-label={`${name} stats`} data-morph={`card-${side}`} style={colorStyle(look?.color, look?.pattern, look?.accent)}>
       <span className="player-card__who">
         <span className="versus-pfp" data-morph={`pfp-${side}`}><ProfilePicture pictureId={picture} size="md" /></span>
         <span className="player-card__name" data-morph={`name-${side}`}>{name}</span>
@@ -85,6 +100,9 @@ function Card({
       <span className="player-card__stats">
         <span>{stats ? stats.wpm : '--'}<small> WPM</small></span>
         <span>{stats ? `${stats.accuracy}%` : '--'}<small> ACC</small></span>
+      </span>
+      <span className="race-bar" aria-hidden="true">
+        <span style={{ width: `${Math.round(progress * 100)}%` }} />
       </span>
     </div>
   )
