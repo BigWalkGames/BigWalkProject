@@ -38,8 +38,12 @@ import {
   useSystemPrefersReducedMotion,
   type ColorblindType,
 } from '../../features/accessibility/accessibilitySettings';
-import { THEMES } from '../../features/themes/themes';
-import { setTheme, useTheme } from '../../features/themes/themeSettings';
+import { THEMES, type ThemeColors } from '../../features/themes/themes';
+import { CUSTOM_THEME, setCustomThemeColors, setTheme, useTheme } from '../../features/themes/themeSettings';
+import { ensureCustomTheme } from '../../features/themes/customTheme';
+import { useMyCustomTheme } from '../../features/themes/useMyCustomTheme';
+import { ThemeEditor } from '../../features/themes/ThemeEditor';
+import { useAuth } from '../../hooks/auth/useAuth';
 import './Settings.css';
 
 /** Colorblind Mode choices: which pair each type gets is in index.css. */
@@ -433,7 +437,21 @@ function AccessibilitySettings() {
 /** Color themes (features/themes/themes.ts): one row of 8, picked with a click or the arrow keys. */
 function ThemeSettings() {
   const active = useTheme();
-  const activeName = THEMES.find((t) => t.id === active)?.name;
+  const { user, isMember } = useAuth();
+  const custom = useMyCustomTheme();
+  const [editorOpen, setEditorOpen] = useState(false);
+  const activePreset = THEMES.find((t) => t.id === active);
+  const activeName =
+    active === CUSTOM_THEME ? (isMember ? 'Custom' : 'Custom (members only)') : activePreset?.name;
+  // The Custom tile previews the player's Custom colors, or the theme it would start from.
+  const customPreview = custom?.colors ?? activePreset?.colors ?? THEMES[0].colors;
+
+  const pickCustom = () => {
+    if (!isMember || !user) return;
+    const made = ensureCustomTheme(user.id, activePreset?.id ?? THEMES[0].id);
+    setCustomThemeColors(made.colors); // before switching, so no frame shows the old colors
+    setTheme(CUSTOM_THEME);
+  };
 
   return (
     <section className="settings-section settings-section--wide" aria-labelledby="settings-theme">
@@ -444,37 +462,84 @@ function ThemeSettings() {
 
       <div className="theme-grid" role="radiogroup" aria-labelledby="settings-theme">
         {THEMES.map(({ id, name, colors }) => (
-          <label key={id} className="theme-tile" title={name}>
-            <input
-              type="radio"
-              name="theme"
-              value={id}
-              checked={active === id}
-              onChange={() => setTheme(id)}
-              aria-label={name}
-            />
-            <span
-              className="theme-tile__preview"
-              aria-hidden="true"
-              style={
-                {
-                  '--tile-screen': colors.screen,
-                  '--tile-frame': colors.frame,
-                  '--tile-light': colors.light,
-                  '--tile-accent': colors.accent,
-                } as React.CSSProperties
-              }>
-              <span className="theme-tile__bar" />
-              <span className="theme-tile__row" />
-              <span className="theme-tile__dot" />
-            </span>
-          </label>
+          <ThemeTile key={id} id={id} name={name} colors={colors} checked={active === id} onPick={() => setTheme(id)} />
         ))}
+        <ThemeTile
+          id={CUSTOM_THEME}
+          name={isMember ? 'Custom' : 'Custom (create an account to use it)'}
+          colors={customPreview}
+          checked={active === CUSTOM_THEME}
+          locked={!isMember}
+          onPick={pickCustom}
+        />
       </div>
 
       <p className="theme-current" aria-live="polite">
         {activeName}
+        <button
+          type="button"
+          className={`theme-current__toggle${editorOpen ? ' is-open' : ''}`}
+          aria-expanded={editorOpen}
+          aria-controls="theme-editor"
+          aria-label={editorOpen ? 'Hide color settings' : 'Customize colors'}
+          title={editorOpen ? 'Hide color settings' : 'Customize colors'}
+          onClick={() => {
+            playSound('menuSelect');
+            setEditorOpen((open) => !open);
+          }}
+        >
+          ^
+        </button>
       </p>
+
+      {editorOpen && <ThemeEditor id="theme-editor" />}
     </section>
+  );
+}
+
+/** One theme in the grid: a mini screen with the theme's background, bar, row and accent. */
+function ThemeTile({
+  id,
+  name,
+  colors,
+  checked,
+  locked = false,
+  onPick,
+}: {
+  id: string;
+  name: string;
+  colors: ThemeColors;
+  checked: boolean;
+  locked?: boolean;
+  onPick: () => void;
+}) {
+  return (
+    <label className={`theme-tile${locked ? ' is-locked' : ''}`} title={name}>
+      <input
+        type="radio"
+        name="theme"
+        value={id}
+        checked={checked}
+        disabled={locked}
+        onChange={onPick}
+        aria-label={name}
+      />
+      <span
+        className="theme-tile__preview"
+        aria-hidden="true"
+        style={
+          {
+            '--tile-screen': colors.screen,
+            '--tile-frame': colors.frame,
+            '--tile-light': colors.light,
+            '--tile-accent': colors.accent,
+          } as React.CSSProperties
+        }>
+        <span className="theme-tile__bar" />
+        <span className="theme-tile__row" />
+        <span className="theme-tile__dot" />
+        {id === CUSTOM_THEME && <span className="theme-tile__custom">{locked ? '🔒' : '+'}</span>}
+      </span>
+    </label>
   );
 }
