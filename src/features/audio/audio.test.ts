@@ -3,6 +3,7 @@ import { fakeLocalStorage } from '../../tests/wordEngineFixtures'
 import { boardFromWords } from '../versus/boardFromWords'
 import { DEFAULT_AUDIO_SETTINGS, levelToGain, type AudioSettings } from './audioSettings'
 import { MAX_VOICES, SOUND_FILES, createSoundEngine } from './sound'
+import { SELECT_WORD_LEFT } from '../typing/useFrameKeys'
 import { createTypingSoundTracker } from './typingSounds'
 
 describe('audio settings', () => {
@@ -274,6 +275,21 @@ describe('typing sound tracker', () => {
     expect(tracker.soundFor('a')).toBe('key')
     expect(tracker.soundFor('b')).toBeNull() // board finished
     expect(createTypingSoundTracker().soundFor('a')).toBeNull() // no board yet
+  })
+
+  it('stays in step with the game after a Ctrl+Shift word selection', () => {
+    // The game removes the selected letters and types over them, so the next letters are right.
+    const tracker = createTypingSoundTracker(boardFromWords(['hello', 'world']))
+    for (const key of 'hello wo') tracker.soundFor(key)
+    expect(tracker.soundFor(SELECT_WORD_LEFT)).toBeNull() // a selection makes no sound
+    expect(tracker.soundFor('w')).toBe('key') // not 'wrong'
+    expect(tracker.soundFor('o')).toBe('key')
+    expect(tracker.soundFor('X')).toBe('wrong')
+    expect(tracker.soundFor('Backspace')).toBe('backspace')
+    // Backspace over a selection is one click, and the cursor is back at the start of the word.
+    expect(tracker.soundFor(SELECT_WORD_LEFT)).toBeNull()
+    expect(tracker.soundFor('Backspace')).toBe('backspace')
+    expect(tracker.soundFor('w')).toBe('key')
   })
 
   it('starts over on reset', () => {

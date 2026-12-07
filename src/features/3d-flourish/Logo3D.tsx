@@ -5,7 +5,7 @@ import type { Group } from 'three'
 import { createSpring, stepSpring, type Spring } from './spring'
 import { FONT_URL, LETTER_SPACING, LOGO_SIZE, type Palette } from './scene'
 
-const LETTERS = 'B!GWALK'
+const LETTERS = 'B!TGRAM'
 
 /** Seconds between each letter starting its pop-up. */
 const INTRO_STAGGER = 0.06
@@ -18,7 +18,7 @@ const HOP_DURATION = 0.28
 const HOP_STAGGER = 0.035
 
 /**
- * B!GWALK as one 3D mesh per letter, so each letter can move on its own:
+ * B!TGRAM (Bitgram) as one 3D mesh per letter, so each letter can move on its own:
  * - intro: letters pop up from below, left to right
  * - idle: a slow wave-shaped bob
  * - a key in `keysDown` newly pressed: a quick hop that ripples across
