@@ -13,6 +13,10 @@ const NOTICES: Record<EndReason, Notice> = {
   no_opponent: { title: 'No Opponent', message: 'No opponent was found. Try again in a moment.' },
   opponent_left: { title: 'Opponent Left', message: 'Your opponent left the match.' },
   room_closed: { title: 'Room Closed', message: 'The room closed because nobody started a match.' },
+  kicked: {
+    title: 'Removed From Match',
+    message: 'You were removed from the match because your typing speed was not humanly possible.',
+  },
   connection_lost: {
     title: 'Connection Lost...',
     message: 'The connection to the server was lost.',
@@ -29,6 +33,17 @@ const NOTICES: Record<EndReason, Notice> = {
 const CUSTOM_OPPONENT_LEFT: Notice = {
   title: 'Room Closed',
   message: 'Your friend left, so the room was closed.',
+};
+
+// A Custom Game with more than two players: everyone else left.
+const CUSTOM_EVERYONE_LEFT: Notice = {
+  title: 'Everyone Left',
+  message: 'Everyone else left, so the room was closed.',
+};
+
+const PARTY_OPPONENT_LEFT: Notice = {
+  title: 'Everyone Left',
+  message: 'The other players left the match.',
 };
 
 /**
@@ -48,13 +63,18 @@ export function useQuickMatch() {
 
   useEffect(() => {
     if (!state.endReason) return;
+    const group = (state.match?.players.length ?? 0) > 2 || (state.lobby?.maxPlayers ?? 2) > 2;
     const notice =
       state.endReason === 'opponent_left' && state.mode === 'custom'
-        ? CUSTOM_OPPONENT_LEFT
-        : NOTICES[state.endReason];
+        ? group
+          ? CUSTOM_EVERYONE_LEFT
+          : CUSTOM_OPPONENT_LEFT
+        : state.endReason === 'opponent_left' && state.mode === 'party'
+          ? PARTY_OPPONENT_LEFT
+          : NOTICES[state.endReason];
     reset();
     navigate('/', { replace: true, state: { notice } });
-  }, [state.endReason, state.mode, navigate]);
+  }, [state.endReason, state.mode, state.match, state.lobby, navigate]);
 
   return state;
 }

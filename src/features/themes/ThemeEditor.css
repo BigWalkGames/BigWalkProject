@@ -1,0 +1,130 @@
+/* Theme color editor (Settings > Theme, under the ^ next to the theme name). */
+.theme-editor {
+  display: grid;
+  gap: 14px;
+  margin-top: 12px;
+  text-align: left;
+}
+
+.theme-editor__note {
+  margin: 0;
+  opacity: 0.8;
+}
+
+.theme-editor__group {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 14px 12px;
+  border: 2px solid var(--color-outline-light);
+  border-radius: 10px;
+}
+
+.theme-editor__legend {
+  padding: 0 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.theme-editor__row {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+
+.theme-editor__label {
+  display: grid;
+  line-height: 1.1;
+}
+
+.theme-editor__label-note {
+  font-size: 0.75em;
+  opacity: 0.7;
+}
+
+.theme-editor__swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* A pixel-style square: sharp corners, dark frame, small drop shadow. */
+.theme-editor__swatch {
+  position: relative;
+  box-sizing: border-box;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 3px solid var(--color-ink);
+  border-radius: 4px;
+  box-shadow: 2px 2px 0 var(--shadow-strong);
+  cursor: pointer;
+}
+
+.theme-editor__swatch:hover:not(:disabled):not(.is-disabled),
+.theme-editor__swatch:focus-visible,
+.theme-editor__swatch:has(:focus-visible) {
+  outline: 3px solid var(--color-outline-light);
+  outline-offset: 2px;
+}
+
+/* The color in use */
+.theme-editor__swatch[aria-pressed='true'],
+.theme-editor__swatch.is-selected {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.theme-editor__swatch:active:not(:disabled):not(.is-disabled) {
+  transform: translateY(2px);
+}
+
+.theme-editor__swatch:disabled,
+.theme-editor__swatch.is-disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* "Match theme": the swirl band follows its theme color. Marked with a diagonal line. */
+.theme-editor__swatch--follow::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  background: linear-gradient(135deg, transparent 45%, var(--color-ink) 45% 55%, transparent 55%);
+}
+
+/* Custom: a "+" square over the browser's color picker. */
+.theme-editor__swatch--custom {
+  display: grid;
+  place-items: center;
+  color: var(--color-light);
+  font-size: 20px;
+  line-height: 1;
+  background: repeating-conic-gradient(var(--color-shade) 0 25%, var(--color-depth) 0 50%) 0 0 / 10px 10px;
+}
+
+.theme-editor__color-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: inherit;
+}
+
+/* Fixed black / white on purpose: the warnings must stay readable when the theme's
+   own colors are what made things hard to read. */
+.theme-editor__warnings {
+  margin: 0;
+  padding: 8px 14px;
+  list-style: none;
+  color: #ffffff;
+  background: #1c1410;
+  border: 2px solid #ffffff;
+  border-radius: 8px;
+}
+
+@media (max-width: 700px) {
+  .theme-editor__row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}

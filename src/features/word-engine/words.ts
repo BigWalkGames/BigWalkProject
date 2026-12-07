@@ -1,3 +1,7 @@
+// Source: first20hours/google-10000-english (google-10000-english-no-swears.txt),
+// https://github.com/first20hours/google-10000-english. Not open-source licensed: its
+// LICENSE.md permits educational and personal/research use and recommends an LDC
+// license for commercial use. See THIRD_PARTY_NOTICES.md at the repo root.
 import wordsCsv from '../../../db/words/words.csv?raw'
 
 // Mirrors public.words in db/words/schema.sql.

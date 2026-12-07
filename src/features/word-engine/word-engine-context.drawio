@@ -43,7 +43,7 @@
         <mxCell id="web" value="Web client (web/src)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=3;fillColor=#f5f5f5;strokeColor=#6c8ebf;strokeWidth=2;verticalAlign=top;fontStyle=1;fontSize=14;fontColor=#3d5a80;container=1;" vertex="1" parent="1">
           <mxGeometry x="20" y="260" width="380" height="560" as="geometry" />
         </mxCell>
-        <mxCell id="w_load" value="&lt;b&gt;loadWordBank()&lt;/b&gt;&lt;br&gt;typing/wordbank&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;caches word list once · keeps last 3 banks as recentWords&lt;br&gt;3s timeout → FALLBACK_WORDS (bypasses engine)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" vertex="1" parent="web">
+        <mxCell id="w_load" value="&lt;b&gt;loadWordBank()&lt;/b&gt;&lt;br&gt;typing/wordbank&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;caches word list once · keeps last 3 banks as recentWords&lt;br&gt;3s timeout → bundled words.csv (common words only)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" vertex="1" parent="web">
           <mxGeometry x="20" y="40" width="340" height="80" as="geometry" />
         </mxCell>
         <mxCell id="w_typing" value="&lt;b&gt;Time Attack&lt;/b&gt; · useTypingTest()&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;builds engine Keystroke log · computes netWpm / accuracy&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" vertex="1" parent="web">
