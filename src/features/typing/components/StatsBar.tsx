@@ -76,14 +76,15 @@ export function Stat({
   value,
   className,
 }: {
-  label: string
+  /** Shown above or below the value; leave out when the value explains itself (e.g. an icon). */
+  label?: string
   value: ReactNode
   className?: string
 }) {
   return (
     <div className={className ? `tt-stat ${className}` : 'tt-stat'}>
       <span className="tt-stat-value">{value}</span>
-      <span className="tt-stat-label">{label}</span>
+      {label && <span className="tt-stat-label">{label}</span>}
     </div>
   )
 }

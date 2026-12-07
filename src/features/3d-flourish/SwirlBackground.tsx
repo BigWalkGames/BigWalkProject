@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { createGrid, gridSize, renderFrame, SWIRL_STYLES, type SwirlVariant } from './swirl'
 import type { SwirlWorkerMessage } from './swirl.worker'
 import { usePrefersReducedMotion } from './usePrefersReducedMotion'
+import { useCustomSwirlColors, type SwirlBandColors } from '../themes/useMyCustomTheme'
 import { useTheme } from '../themes/themeSettings'
 import './SwirlBackground.css'
 
@@ -40,6 +41,8 @@ export function SwirlBackground({
   const boxRef = useRef<HTMLDivElement>(null)
   const reducedMotion = usePrefersReducedMotion()
   const moving = animated && !reducedMotion
+  // The Custom theme's swirl colors (Settings > Theme), when it's in use. An edit redraws the swirl.
+  const custom = useCustomSwirlColors()
   // Picking a color theme (Settings > Theme) redraws the swirl in the new colors.
   const theme = useTheme()
 
@@ -47,7 +50,7 @@ export function SwirlBackground({
     const box = boxRef.current
     if (!box) return
     const style = SWIRL_STYLES[variant]
-    const colors = readBandColors(style.colorStrength, style.accentStrength)
+    const colors = readBandColors(style.colorStrength, style.accentStrength, custom)
 
     // A fresh canvas per mount: a canvas can only be handed to a worker once.
     const canvas = document.createElement('canvas')
@@ -121,7 +124,7 @@ export function SwirlBackground({
       observer.disconnect()
       canvas.remove()
     }
-  }, [variant, moving, theme])
+  }, [variant, moving, custom, theme])
 
   return <div ref={boxRef} className="swirl-bg" aria-hidden="true" />
 }
@@ -131,7 +134,7 @@ export function SwirlBackground({
  * color is moved `strength` of the way from --color-screen toward its token
  * (1 = the token itself), which is how the faded variant gets its soft look.
  */
-function readBandColors(strength: number, accentStrength: number): Uint32Array {
+function readBandColors(strength: number, accentStrength: number, custom: SwirlBandColors | null): Uint32Array {
   const css = getComputedStyle(document.documentElement)
   const parse = document.createElement('canvas').getContext('2d')
   const rgb = (token: string, fallback: string): [number, number, number] => {
@@ -143,10 +146,17 @@ function readBandColors(strength: number, accentStrength: number): Uint32Array {
     return [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)) as [number, number, number]
   }
 
-  const screen = rgb(...BAND_TOKENS[0])
+  // The Custom theme gives every band's color directly; otherwise read the design tokens.
+  const bandColor = (band: number) => {
+    const [token, fallback] = BAND_TOKENS[band]
+    // No token for a Custom color: rgb() falls back to the color itself.
+    return custom ? rgb('--custom-swirl-none', custom[band]) : rgb(token, fallback)
+  }
+
+  const screen = bandColor(0)
   const packed = new Uint32Array(BAND_TOKENS.length)
-  BAND_TOKENS.forEach(([token, fallback], band) => {
-    const target = rgb(token, fallback)
+  BAND_TOKENS.forEach((_, band) => {
+    const target = bandColor(band)
     const amount = band === 3 ? accentStrength : band === 0 ? 1 : strength
     const [r, g, b] = target.map((v, k) => Math.round(screen[k] + (v - screen[k]) * amount))
     // ImageData is RGBA in memory; as a little-endian 32-bit number that's

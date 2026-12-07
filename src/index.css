@@ -28,6 +28,7 @@
   --color-positive: #90946f;       /* correct keystroke, positive heatmap */
   --color-positive-bright: #3f8f2f; /* correct letters and accurate heatmap keys on the results screen */
   --color-negative: #9a5f54;       /* incorrect keystroke, negative heatmap */
+  --color-corrected: #785a00;      /* results screen: letters missed, then fixed (4.5:1 on every theme, themes.test.ts) */
 
   /* Shadow Effect */
   --shadow-soft: rgba(0, 0, 0, 0.25);    /* inset lip, text shadow */

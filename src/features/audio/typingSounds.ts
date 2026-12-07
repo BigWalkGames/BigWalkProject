@@ -1,4 +1,5 @@
-import { backspace, getCurrentLetter, typeChar, type Board } from '../typing/models/Board'
+import { backspace, getCurrentLetter, moveSelection, stepBack, typeChar, wordBackspaceCount, type Board } from '../typing/models/Board'
+import { SELECT_WORD_LEFT, SELECT_WORD_RIGHT, WORD_BACKSPACE } from '../typing/useFrameKeys'
 import { playSound, type SoundName } from './sound'
 
 /**
@@ -10,10 +11,29 @@ import { playSound, type SoundName } from './sound'
  */
 export function createTypingSoundTracker(board: Board | null = null) {
   let current = board
+  let selected = 0 // letters selected back from the cursor
 
   /** The sound for this key, or null when the game ignores the key. Advances the copy. */
   function soundFor(key: string): SoundName | null {
     if (!current) return null
+    if (key === SELECT_WORD_LEFT || key === SELECT_WORD_RIGHT) {
+      selected = moveSelection(current, selected, key === SELECT_WORD_LEFT ? 'left' : 'right')
+      return null
+    }
+    if (selected > 0) {
+      // Removing the selection is one click; any other key then types over it.
+      current = stepBack(current, selected)
+      selected = 0
+      if (key === 'Backspace' || key === WORD_BACKSPACE) return 'backspace'
+    }
+    if (key === WORD_BACKSPACE) {
+      // One click for the whole word, and the copy goes back to the start of it.
+      let next = current
+      for (let n = wordBackspaceCount(current); n > 0; n -= 1) next = backspace(next)
+      if (next === current) return null
+      current = next
+      return 'backspace'
+    }
     if (key === 'Backspace') {
       const next = backspace(current)
       if (next === current) return null
@@ -33,6 +53,7 @@ export function createTypingSoundTracker(board: Board | null = null) {
   return {
     reset(next: Board | null) {
       current = next
+      selected = 0
     },
     soundFor,
     /** Plays the sound for this key (if any). */

@@ -5,6 +5,7 @@ import { ScreenLayout } from '../../components/ScreenLayout/ScreenLayout';
 import { TypingTest } from '../../features/typing/components/TypingTest';
 import type { Board } from '../../features/typing/models/Board';
 import type { TestResult } from '../../features/typing/stats/types';
+import type { LifetimeBigram } from '../../features/typing/stats/bigramLists';
 import type { ResultsLocationState } from '../Results/Results';
 import { useTimeAttackLength } from '../../features/typing/timeAttackLength';
 
@@ -14,8 +15,8 @@ export default function TimeAttack() {
   const lengthSeconds = useTimeAttackLength();
 
   const showResults = useCallback(
-    (result: TestResult, board: Board) => {
-      const state: ResultsLocationState = { result, board, lengthSeconds };
+    (result: TestResult, board: Board, lifetimeBigrams: Record<string, LifetimeBigram> | null) => {
+      const state: ResultsLocationState = { result, board, lengthSeconds, lifetimeBigrams: lifetimeBigrams ?? undefined };
       navigate('/solo/time-attack/results', { state, replace: true });
     },
     [navigate, lengthSeconds],
