@@ -1,0 +1,38 @@
+/* Waiting screen: the search status on top, word-bank practice under it. */
+.matchmaking {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  padding-inline: var(--margin);
+}
+
+.matchmaking__status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+  color: var(--color-ink);
+}
+
+.matchmaking__title {
+  margin: 0;
+  font-size: clamp(36px, 4vw, 52px);
+  font-weight: normal;
+  line-height: 1;
+  text-shadow: 3px 3px 0 var(--shadow-soft);
+  animation: state-message-pulse 1.4s ease-in-out infinite;
+}
+
+.matchmaking__text {
+  margin: 0;
+  font-size: var(--fs-body);
+  color: var(--color-frame);
+}
+
+/* Keep the whole screen in view: tighter practice block, no scrolling. */
+.matchmaking .tt { gap: 8px; }
+.matchmaking .tt-hint { display: none; }
+.matchmaking .tt-stats { justify-content: center; }

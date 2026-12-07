@@ -14,6 +14,7 @@ export default function Multiplayer() {
   useActionHotkeys({
     'multiplayer.quickMatch': () => navigate('/multiplayer/matchmaking'),
     'multiplayer.custom': () => navigate('/multiplayer/custom'),
+    'multiplayer.party': () => navigate('/multiplayer/party'),
     'multiplayer.matchHistory': () => navigate('/matchhistory'),
     'multiplayer.leaderboards': () => navigate('/leaderboards'),
   });
@@ -32,6 +33,9 @@ export default function Multiplayer() {
             </MenuButton>
             <MenuButton action="multiplayer.custom" to="/multiplayer/custom">
               Custom Game
+            </MenuButton>
+            <MenuButton action="multiplayer.party" to="/multiplayer/party">
+              Party
             </MenuButton>
             <MenuButton action="multiplayer.matchHistory" to="/matchhistory">
               Match History

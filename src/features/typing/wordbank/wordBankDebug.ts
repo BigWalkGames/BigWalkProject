@@ -7,11 +7,11 @@ declare global {
   var focusedBigrams: () => void
 }
 
-let lastBank: BuiltWordBank | 'fallback' | null = null
+let lastBank: BuiltWordBank | null = null
 let lastPlayer: PlayerData | null = null
 
 // `player` is the stats the bank was built from, or null if they failed to load.
-export function rememberWordBank(bank: BuiltWordBank | 'fallback', player: PlayerData | null = null): void {
+export function rememberWordBank(bank: BuiltWordBank, player: PlayerData | null = null): void {
   lastBank = bank
   lastPlayer = player
 }
@@ -42,10 +42,6 @@ function noTargetingReason(bank: BuiltWordBank, player: PlayerData | null): stri
 function printFocusedBigrams(): void {
   if (lastBank === null) {
     console.log('[word-engine] No word bank loaded yet. Open Time Attack first.')
-    return
-  }
-  if (lastBank === 'fallback') {
-    console.log('[word-engine] This bank is the fallback list, so the word engine did not pick it.')
     return
   }
 

@@ -1,8 +1,8 @@
 import { useEffect, useReducer, useRef, useState } from 'react'
 import { sendProgress } from '../../net/quickMatch'
-import { backspace, getCurrentLetter, isFinished, typeChar, type Board } from '../typing/models/Board'
+import { backspace, getCurrentLetter, isFinished, moveSelection, typeChar, wordBackspaceCount, type Board } from '../typing/models/Board'
 import type { Keystroke } from '../typing/stats/types'
-import { useFrameKeys } from '../typing/useFrameKeys'
+import { SELECT_WORD_LEFT, SELECT_WORD_RIGHT, useFrameKeys, WORD_BACKSPACE } from '../typing/useFrameKeys'
 import { createTypingSoundTracker } from '../audio/typingSounds'
 import { boardFromWords } from './boardFromWords'
 
@@ -11,6 +11,8 @@ const PROGRESS_INTERVAL_MS = 100
 
 interface State {
   board: Board
+  /** Letters selected back from the cursor (Ctrl/Option+Shift+arrow); Backspace removes them. */
+  selected?: number
   /** Every forward key press, including wrong ones. Backspace does not undo it. */
   typed: number
   /** Key presses that matched the expected letter. */
@@ -55,6 +57,22 @@ function reducer(state: State, action: Action): State {
 
 /** One key press, in the order they were typed. */
 function applyKey(state: State, action: { key: string; t: number }): State {
+  if (action.key === SELECT_WORD_LEFT || action.key === SELECT_WORD_RIGHT) {
+    const selected = moveSelection(state.board, state.selected ?? 0, action.key === SELECT_WORD_LEFT ? 'left' : 'right')
+    return { ...state, selected }
+  }
+  // A selection goes first: Backspace just removes it, any other key replaces it.
+  if (state.selected) {
+    let next: State = { ...state, selected: 0 }
+    for (let n = state.selected; n > 0; n -= 1) next = applyKey(next, { ...action, key: 'Backspace' })
+    return action.key === 'Backspace' || action.key === WORD_BACKSPACE ? next : applyKey(next, action)
+  }
+  // Ctrl/Option+Backspace: the same as pressing Backspace back to the start of the word.
+  if (action.key === WORD_BACKSPACE) {
+    let next = state
+    for (let n = wordBackspaceCount(state.board); n > 0; n -= 1) next = applyKey(next, { ...action, key: 'Backspace' })
+    return next
+  }
   if (action.key === 'Backspace') {
     const board = backspace(state.board)
     if (board === state.board) return state
@@ -176,6 +194,7 @@ export function useVersusRace(words: string[], racing: boolean, startedAt: numbe
 
   return {
     board: state.board,
+    selected: state.selected ?? 0,
     typed: state.typed,
     correct: state.correct,
     keystrokes: state.keystrokes,

@@ -4,6 +4,7 @@
   --tt-positive: var(--color-positive-bright);
   --tt-correct: var(--tt-positive);
   --tt-incorrect: var(--color-negative);
+  --tt-corrected: var(--color-corrected);
   --tt-incorrect-bg: color-mix(in srgb, var(--color-negative) 30%, transparent);
   --tt-pending: var(--color-ink);
   --tt-cursor: var(--color-accent);
@@ -271,7 +272,9 @@
     display: contents;
   }
 
-  .tt-box--bigrams {
+  /* Bigram Trends follows Bigrams (same order, later in the DOM). */
+  .tt-box--bigrams,
+  .tt-box--trends {
     order: 1;
   }
   .tt-box--keys {
@@ -309,6 +312,63 @@
   text-align: center;
 }
 
+/* Collapsible boxes: the whole title is the toggle; a collapsed box folds up into it. */
+.tt-box__toggle {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.tt-box__toggle:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.tt-box__chevron {
+  font-size: 0.8em;
+}
+
+.tt-box.is-collapsed .tt-box__title {
+  margin-bottom: 0;
+}
+
+/* The body animates between its full height (1fr) and 0 when the box opens or closes. */
+.tt-box__title {
+  transition: margin-bottom 220ms ease;
+}
+
+.tt-box__body {
+  display: grid;
+  grid-template-rows: 1fr;
+  min-height: 0;
+  overflow: hidden;
+  transition: grid-template-rows 220ms ease;
+}
+
+.tt-box.is-collapsed .tt-box__body {
+  grid-template-rows: 0fr;
+}
+
+.tt-box__body > .tt-box__scroll {
+  min-height: 0;
+}
+
+:root[data-reduce-motion] .tt-box__body,
+:root[data-reduce-motion] .tt-box__title,
+:root[data-reduce-motion] .tt-box {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tt-box__body,
+  .tt-box__title,
+  .tt-box {
+    transition: none;
+  }
+}
+
 .tt-box__scroll {
   overflow: auto;
   overscroll-behavior: contain;
@@ -322,7 +382,9 @@
 .tt-box--keys .tt-box__scroll {
   max-height: 260px;
 }
+/* The word bank starts short and grows with the words typed (see the fit-to-window rules). */
 .tt-box--words .tt-box__scroll {
+  min-height: 100px;
   max-height: 200px;
 }
 
@@ -331,17 +393,39 @@
   opacity: 0.7;
 }
 
+/* Bigram Trends: a size smaller than the other boxes, so the chart fits. */
+.tt-trends {
+  font-size: 0.75em;
+}
+
+.tt-trends svg {
+  display: block;
+}
+
 /* Bigrams */
 
 .tt-bigrams {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  gap: 24px;
+  display: flex;
+  flex-wrap: wrap; /* Improved drops below Missed when the box is too narrow for both */
+  gap: 12px 24px;
 }
 
 .tt-improved {
   color: var(--tt-correct);
+}
+
+/* Change vs the player's lifetime average in the Bigrams box. */
+.tt-change.is-better {
+  color: var(--tt-correct);
+}
+
+.tt-change.is-worse {
+  color: var(--tt-incorrect);
+}
+
+/* Times a bigram was missed this match, e.g. "x3". */
+.tt-missed {
+  color: var(--tt-incorrect);
 }
 
 .tt-bigrams__heading {
@@ -349,6 +433,61 @@
   font-size: var(--fs-chat);
   font-weight: normal;
   border-bottom: 3px solid var(--color-outline-light);
+}
+
+/* Missed / Improved: the pair, then one column per number, with "Feedback" over
+   the numbers at the right end of the header. */
+.tt-bigram-table {
+  flex: 1 1 0;
+  min-width: max-content;
+  align-self: start;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.tt-bigram-table th,
+.tt-bigram-table td {
+  padding: 0 0 0 16px;
+  font-weight: normal;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tt-bigram-table th:first-child,
+.tt-bigram-table td:first-child {
+  width: 100%;
+  padding-left: 0;
+  text-align: left;
+}
+
+.tt-bigram-table thead th {
+  padding-bottom: 4px;
+  border-bottom: 3px solid var(--color-outline-light);
+}
+
+.tt-bigram-table tbody tr:first-child > * {
+  padding-top: 4px;
+}
+
+/* Hover box for the Bigrams numbers: the Menu / Restart button style, its top-left
+   corner on the pointer (HoverTip sets left / top). */
+.tt-tip {
+  position: fixed;
+  z-index: 1000;
+  padding: 6px 14px;
+  background: var(--btn-bg);
+  border: 3px solid var(--btn-border);
+  border-radius: 12px;
+  box-shadow:
+    inset 0 -4px 0 var(--shadow-soft),
+    4px 4px 0 var(--shadow-strong);
+  color: var(--btn-text);
+  font-family: var(--font);
+  font-size: var(--fs-chat);
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 .tt-list {
@@ -415,11 +554,16 @@
   opacity: 1;
 }
 
+/* Letters missed, then fixed: gold on the results screen only. */
+.tt-review .tt-letter.is-corrected {
+  color: var(--tt-corrected);
+}
+
 /* WPM / Accuracy tiles above the keyboard */
 
 .tt-results__summary {
   display: flex;
-  align-items: flex-end;
+  align-items: stretch;
   gap: 16px;
   flex-wrap: wrap;
 }
@@ -437,15 +581,59 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
   gap: 10px;
 }
 
-.tt-results__minor {
+/* High-score label on the left, save status on the right. */
+.tt-results__notes {
   display: flex;
   align-items: flex-end;
   gap: 16px;
+}
+
+.tt-results__notes:empty {
+  display: none;
+}
+
+/* One row beside WPM: Acc, Latency, then Length (icon only) at the right edge, numbers
+   along the bottom. Acc is as tall as the WPM tile; Latency and Length are only as tall
+   as their text. Wraps only if the column is too narrow for the four. */
+.tt-results__minor {
+  flex: 1;
+  display: flex;
+  align-items: stretch;
+  gap: 16px;
   flex-wrap: wrap;
+}
+
+.tt-results__summary .tt-stat--latency,
+.tt-results__summary .tt-stat--length {
+  align-self: flex-end;
+}
+
+.tt-results__summary .tt-stat--length {
+  margin-left: auto;
+}
+
+/* The full-size results keyboard is as wide as its column (the Word Bank's width);
+   letters scale with the keys. Versus's compact results keep fixed key sizes. */
+.tt-results:not(.tt-results--compact) .kb {
+  container-type: inline-size;
+  grid-template-columns: repeat(var(--kb-cols), minmax(0, 1fr));
+  overflow: visible; /* it always fits its column; large letters' line boxes stick out a little */
+}
+
+/* Key size from the keyboard's width; letters and pixel borders scale with it. */
+.tt-results:not(.tt-results--compact) .kb-key {
+  --kb-key: calc((100cqi - 10 * var(--kb-gap)) / 11);
+  --key-px: calc(var(--kb-key) / 32);
+}
+
+.tt-stat-icon {
+  height: 0.8em;
+  margin-right: 0.15em;
+  image-rendering: pixelated;
+  vertical-align: -0.05em;
 }
 
 /* Odometer (RollingNumber): each digit is a strip of 0-9 that spins and
@@ -549,14 +737,31 @@
   border-radius: 6px;
 }
 
+/* Sizes relative to WPM (--tt-hero): Acc 75%, Latency and Length 50%. WPM is
+   --tt-hero-max (150px), or smaller when the row is too narrow for all four at
+   that size: the numbers take about 5.5 x WPM's size, plus 170px of padding and gaps. */
+.tt-results__summary {
+  --tt-hero-max: var(--fs-state-title);
+  container-type: inline-size;
+}
+
+.tt-results__hero,
+.tt-results__side {
+  --tt-hero: min(var(--tt-hero-max), calc((100cqi - 170px) / 5.5));
+}
+
 .tt-results__summary .tt-stat-value {
-  font-size: var(--fs-filter);
+  font-size: calc(var(--tt-hero) * 0.5);
+  line-height: 0.85;
+}
+
+.tt-results__summary .tt-stat--accuracy .tt-stat-value {
+  font-size: calc(var(--tt-hero) * 0.75);
 }
 
 /* WPM is the headline number on the results screen. */
 .tt-results__summary .tt-stat--hero .tt-stat-value {
-  font-size: var(--fs-state-title);
-  line-height: 0.85;
+  font-size: var(--tt-hero);
 }
 
 .tt-results__summary .tt-stat--hero .tt-stat-label {
@@ -614,14 +819,94 @@
     min-height: 0;
   }
 
+  /* Key Accuracies fills the free height when open. Its basis is its content (not 0),
+     so opening and closing it animates smoothly. Its large shrink factor makes it give
+     up its own height first, so opening it doesn't shrink Bigrams or Bigram Trends. */
   .screen__body > .tt.is-finished .tt-box--keys {
-    flex-grow: 2;
+    flex: 2 1000 auto;
+    transition: flex-grow 220ms ease;
+  }
+
+  .screen__body > .tt.is-finished .tt-box__body {
+    flex: 1 1 auto;
   }
 
   .screen__body > .tt.is-finished .tt-box__scroll {
-    flex: 1;
     min-height: 0;
     max-height: none;
+  }
+
+  /* A collapsed box is just its title; the open ones take the free height. It keeps
+     shrinking on (flex-shrink 1), so it can't swell past the column while closing. */
+  .screen__body > .tt.is-finished .tt-box.is-collapsed {
+    flex-grow: 0;
+    min-height: auto; /* never shorter than its title */
+  }
+
+  /* The word bank is as tall as its words, and only shrinks (to about two lines)
+     and scrolls when the stats and heatmap below it would otherwise run off the screen. */
+  .screen__body > .tt.is-finished .tt-box--words {
+    flex: 0 1 auto;
+    min-height: 140px; /* its title plus about two lines of words */
+  }
+
+  .screen__body > .tt.is-finished .tt-box--words .tt-box__scroll {
+    min-height: 0;
+  }
+
+  /* Bigrams and Bigram Trends are as tall as their content. Key Accuracies takes only
+     what's left (see above). Only on a screen too short for both do they shrink and
+     scroll, so Menu / Restart stay on screen; Bigrams gives up more than the chart.
+     Bigrams stops at 60% of the column, or 35% with Bigram Trends on screen, to leave
+     the chart room. */
+  .screen__body > .tt.is-finished .tt-box--bigrams {
+    flex: 0 2 auto;
+    max-height: 60%;
+  }
+
+  .screen__body > .tt.is-finished .tt-box--trends {
+    flex: 0 1 auto;
+  }
+
+  .screen__body > .tt.is-finished .tt-results__col:has(.tt-box--trends) .tt-box--bigrams {
+    max-height: 35%;
+  }
+
+  /* Menu / Restart sit at the bottom of the left column, level with the heatmap. */
+  .screen__body > .tt.is-finished .tt-results__actions {
+    margin-top: auto;
+    container: tt-actions / inline-size;
+  }
+
+  /* Side by side when the column has room for both (520px+): tighter spacing, and
+     labels that shrink with the column (6.5% of its width, at most the usual size).
+     On a narrower column they keep their usual size and wrap. */
+  @container tt-actions (min-width: 520px) {
+    .tt-results__actions .nav-btn {
+      gap: 12px;
+      padding-inline: 12px;
+      font-size: min(var(--fs-body), 6.5cqi);
+    }
+  }
+
+  /* The heatmap sits at the bottom of its column, level with Menu / Restart. It's as
+     wide as the column unless the column is too short for that: then it narrows
+     (centered) so it never runs off the screen. 370px is the word bank's minimum, the
+     stats row and the gaps; 2.2 is the keyboard's width-to-height ratio. */
+  .screen__body > .tt.is-finished .tt-results__col:has(.kb) {
+    container-type: size;
+  }
+
+  .screen__body > .tt.is-finished .tt-results .kb {
+    width: 100%; /* auto margins turn off the column's stretch */
+    max-width: calc((100cqh - 370px) * 2.2);
+    margin-inline: auto;
+  }
+
+  /* The stats sit directly above the heatmap at the bottom of the column; free space
+     goes between them and the word bank. */
+  .screen__body > .tt.is-finished .tt-results__col .tt-results__summary {
+    margin-top: auto;
   }
 
   /* Fixed-size parts keep their size */
@@ -630,6 +915,12 @@
   .screen__body > .tt.is-finished .kb {
     flex: none;
   }
+}
+
+/* Letters picked with Ctrl/Option+Shift+arrow; Backspace removes them. */
+.tt-letter.is-selected {
+  background: var(--tt-selection, rgba(70, 110, 200, 0.35));
+  border-radius: 2px;
 }
 
 /* Colorblind Mode: the cursor uses ink, so it is never the same color as correct or
@@ -643,5 +934,19 @@
 :root[data-feedback-marks] .tt-letter.is-fail:not(.is-space) {
   text-decoration: underline;
   text-decoration-thickness: 3px;
+  text-underline-offset: 4px;
+}
+
+/* Corrected letters on the results screen. Colorblind Mode's missed colors include
+   amber, which gold would look like, so there they keep the correct color and get a
+   dotted underline instead. Mistake marks add the same dotted underline. */
+:root[data-colorblind] .tt-review .tt-letter.is-corrected {
+  color: var(--tt-correct);
+}
+
+:root[data-colorblind] .tt-review .tt-letter.is-corrected:not(.is-space),
+:root[data-feedback-marks] .tt-review .tt-letter.is-corrected:not(.is-space) {
+  text-decoration: underline dotted;
+  text-decoration-thickness: 2px;
   text-underline-offset: 4px;
 }

@@ -7,5 +7,7 @@ export default defineConfig({
     include: ['src/**/*.test.ts'],
     restoreMocks: true,
     unstubGlobals: true,
+    // CSS imports are empty in tests by default; themes.test.ts reads index.css's color tokens.
+    css: { include: [/src\/index\.css/] },
   },
 })

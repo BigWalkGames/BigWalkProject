@@ -59,10 +59,11 @@ export default function Home() {
   const flatHero = (asHeading: boolean) => (
     <>
       {asHeading ? (
-        <h1 className="home__title">B!GWALK</h1>
+        // The logo spells it B!TGRAM; screen readers get the plain name.
+        <h1 className="home__title" aria-label="Bitgram">B!TGRAM</h1>
       ) : (
         <div className="home__title" aria-hidden="true">
-          B!GWALK
+          B!TGRAM
         </div>
       )}
       <div className="home__keys">
@@ -84,7 +85,7 @@ export default function Home() {
       {notice && <NoticeScreen notice={notice} onClose={() => setClosed(notice)} />}
       <section className="home__hero">
         <Hero3DBoundary fallback={flatHero(true)}>
-          <h1 className="home__sr-only">B!GWALK</h1>
+          <h1 className="home__sr-only">Bitgram</h1>
           {/* While loading, hold the canvas's space empty: the 3D intro pops the
               letters in from nothing, so there's no flash of the 2D hero. */}
           <Suspense fallback={<div className="home__hero-placeholder" aria-hidden="true" />}>
