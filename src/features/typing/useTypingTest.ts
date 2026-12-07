@@ -6,16 +6,18 @@ import {
   getCurrentLetter,
   isFinished,
   typeChar,
+  moveSelection,
+  wordBackspaceCount,
   type Board,
 } from './models/Board'
 import { computeResult } from './stats/computeStats'
 import type { Keystroke, TestResult } from './stats/types'
 import { loadWordBank } from './wordbank/loadWordBank'
 import type { WordBankSourceName } from './wordbank/types'
-import { BACKSPACE, type Keystroke as EngineKeystroke } from '../word-engine'
+import { BACKSPACE, type Keystroke as EngineKeystroke, type PlayerData } from '../word-engine'
 import { debugEngineLog } from '../../tests/wordEngineDebug'
 import { recordMatch } from './player/playerStore'
-import { useFrameKeys, type QueuedKey } from './useFrameKeys'
+import { SELECT_WORD_LEFT, SELECT_WORD_RIGHT, useFrameKeys, WORD_BACKSPACE, type QueuedKey } from './useFrameKeys'
 
 export type TestStatus = 'loading' | 'idle' | 'running' | 'finished'
 
@@ -24,11 +26,15 @@ interface State {
   durationMs: number
   board: Board | null
   source: WordBankSourceName | null
+  /** The player's stats from before this match (what the bank was built from), or null. */
+  player: PlayerData | null
   keystrokes: Keystroke[]
   startedAt: number | null
   endedAt: number | null
   engineLog: EngineKeystroke[]
   lastKeyTs: number | null
+  /** Letters selected back from the cursor (Ctrl/Option+Shift+arrow); Backspace removes them. */
+  selected?: number
   /**
    * Running totals, updated per key so the live stats don't rescan the board
    * and keystroke log on every render: keystrokes that were right, and letters
@@ -40,7 +46,7 @@ interface State {
 
 type Action =
   | { type: 'loading' }
-  | { type: 'loaded'; board: Board; source: WordBankSourceName; durationMs: number }
+  | { type: 'loaded'; board: Board; source: WordBankSourceName; player: PlayerData | null; durationMs: number }
   | { type: 'keys'; keys: QueuedKey[] }
   | { type: 'finish'; at: number }
 
@@ -62,6 +68,7 @@ function reducer(state: State, action: Action): State {
         durationMs: action.durationMs,
         board: action.board,
         source: action.source,
+        player: action.player,
         keystrokes: [],
         startedAt: null,
         endedAt: null,
@@ -90,6 +97,23 @@ function applyKey(state: State, action: QueuedKey): State {
   const deadline = startedAt + state.durationMs
   if (action.at >= deadline) {
     return { ...state, status: 'finished', endedAt: deadline }
+  }
+
+  if (action.key === SELECT_WORD_LEFT || action.key === SELECT_WORD_RIGHT) {
+    const selected = moveSelection(board, state.selected ?? 0, action.key === SELECT_WORD_LEFT ? 'left' : 'right')
+    return { ...state, selected }
+  }
+  // A selection goes first: Backspace just removes it, any other key replaces it.
+  if (state.selected) {
+    let next: State = { ...state, selected: 0 }
+    for (let n = state.selected; n > 0; n -= 1) next = applyKey(next, { ...action, key: 'Backspace' })
+    return action.key === 'Backspace' || action.key === WORD_BACKSPACE ? next : applyKey(next, action)
+  }
+  // Ctrl/Option+Backspace: the same as pressing Backspace back to the start of the word.
+  if (action.key === WORD_BACKSPACE) {
+    let next = state
+    for (let n = wordBackspaceCount(board); n > 0; n -= 1) next = applyKey(next, { ...action, key: 'Backspace' })
+    return next
   }
 
   const latencyMs = state.lastKeyTs === null ? 0 : action.ts - state.lastKeyTs
@@ -149,6 +173,7 @@ function initState(durationMs: number): State {
     durationMs,
     board: null,
     source: null,
+    player: null,
     keystrokes: [],
     startedAt: null,
     endedAt: null,
@@ -173,11 +198,11 @@ export function useTypingTest(durationMs: number) {
   // Each load retries Supabase; only the newest request is applied.
   const load = useCallback(() => {
     const request = ++loadRequest.current
-    void loadWordBank().then(({ words, source }) => {
+    void loadWordBank().then(({ words, source, player }) => {
       if (request !== loadRequest.current) return
       const board = createBoard(words)
       sounds.reset(board)
-      dispatch({ type: 'loaded', board, source, durationMs })
+      dispatch({ type: 'loaded', board, source, player, durationMs })
     })
   }, [durationMs, sounds])
   
@@ -244,6 +269,7 @@ export function useTypingTest(durationMs: number) {
   return {
     status: state.status,
     board: state.board,
+    selected: state.selected ?? 0,
     wordBankSource: state.source,
     // For LiveStats, which works out the time left, WPM and accuracy.
     startedAt: state.startedAt,
@@ -253,6 +279,8 @@ export function useTypingTest(durationMs: number) {
     correctCount: state.correctCount,
     failCount: state.failCount,
     result,
+    // For the results screen's comparison of this match with the player's averages.
+    lifetimeBigrams: state.player?.bigramStats ?? null,
     restart,
   }
 }

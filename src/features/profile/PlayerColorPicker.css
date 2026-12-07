@@ -1,0 +1,40 @@
+.color-picker { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.color-picker__swatch {
+  width: 36px; height: 36px; padding: 0; cursor: pointer;
+  border: 3px solid var(--color-ink); border-radius: 50%;
+  box-shadow: 0 0 0 0 var(--color-light);
+  transition: transform 80ms steps(2), box-shadow 80ms steps(2);
+}
+.color-picker--compact .color-picker__swatch { width: 28px; height: 28px; }
+.color-picker__swatch:hover, .color-picker__swatch:focus-visible { outline: none; transform: scale(1.12); }
+/* The current color: a ring around it. */
+.color-picker__swatch[aria-pressed='true'] { box-shadow: 0 0 0 3px var(--color-light), 0 0 0 6px var(--color-ink); }
+.color-picker__swatch:active { transform: translateY(2px); }
+.color-picker__swatch:disabled { opacity: 0.3; cursor: not-allowed; transform: none; }
+
+/* Customize your look (members only) */
+.look-picker__body { display: flex; flex-direction: column; gap: 16px; padding: 24px; }
+.look-picker__badge {
+  margin-left: 12px; padding: 2px 10px; font-size: 0.7em;
+  color: var(--color-ink); background: var(--color-accent); border-radius: 8px;
+}
+.look-picker__preview {
+  height: 56px; max-width: 360px; border: 3px solid var(--color-ink); border-radius: 12px;
+}
+.look-picker__group { display: flex; flex-direction: column; gap: 8px; }
+.look-picker__label { color: var(--color-light); text-transform: uppercase; }
+.look-picker__row { display: flex; flex-wrap: wrap; gap: 12px; }
+.look-picker__tile {
+  width: 64px; height: 40px; padding: 0; cursor: pointer;
+  border: 3px solid var(--color-ink); border-radius: 10px;
+  transition: transform 80ms steps(2), box-shadow 80ms steps(2);
+}
+.look-picker__tile:hover, .look-picker__tile:focus-visible { outline: none; transform: scale(1.08); }
+.look-picker__tile[aria-pressed='true'] { box-shadow: 0 0 0 3px var(--color-light), 0 0 0 6px var(--color-ink); }
+.look-picker__note { margin: 0; color: var(--color-light); font-size: 16px; }
+/* Locked for guests: dimmed, with a diagonal "no" stroke, and the click explains why. */
+.look-picker.is-locked .look-picker__tile,
+.look-picker.is-locked .color-picker__swatch { opacity: 0.45; cursor: not-allowed; position: relative; }
+.look-picker.is-locked .look-picker__tile:hover,
+.look-picker.is-locked .color-picker__swatch:hover { transform: none; }
+.look-picker.is-locked .look-picker__preview { opacity: 0.6; }

@@ -7,6 +7,8 @@ import { supabaseStatsSink } from '../../features/typing/stats/supabaseStatsSink
 import type { TestResult } from '../../features/typing/stats/types';
 import { isHighScore, usePreviousBest } from '../../features/typing/stats/usePreviousBest';
 import { fetchImprovements, type Improvement } from '../../features/typing/stats/improvements';
+import type { LifetimeBigram } from '../../features/typing/stats/bigramLists';
+import { fetchBigramHistory } from '../../features/typing/stats/bigramHistory';
 
 /** `board` is optional: without it the Word Bank box is hidden. */
 export type ResultsLocationState = {
@@ -14,6 +16,8 @@ export type ResultsLocationState = {
   board?: Board;
   /** The Time Attack length that was played (P48), shown with the results. */
   lengthSeconds?: number;
+  /** The player's bigram averages from before this match, for the Bigrams comparison. */
+  lifetimeBigrams?: Record<string, LifetimeBigram>;
 };
 
 export default function Results() {
@@ -63,6 +67,8 @@ export default function Results() {
         onMenu={() => navigate('/solo')}
         highScore={result ? isHighScore(result.wpm, previousBest) : false}
         lengthSeconds={state?.lengthSeconds}
+        lifetimeBigrams={state?.lifetimeBigrams}
+        loadBigramHistory={fetchBigramHistory}
       />
     </ScreenLayout>
   );

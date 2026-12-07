@@ -1,5 +1,39 @@
 import { useCallback, useEffect, useRef } from 'react'
 
+/**
+ * The key a whole-word Backspace is queued as: Ctrl+Backspace (Windows, Linux) or
+ * Option+Backspace (Mac). The typing code turns it into a run of single Backspaces.
+ */
+export const WORD_BACKSPACE = 'WordBackspace'
+
+/**
+ * Ctrl/Option+Shift+Left and Right select a word at a time, back from the cursor. Backspace (or
+ * any letter, which replaces it) then removes the selection.
+ */
+export const SELECT_WORD_LEFT = 'SelectWordLeft'
+export const SELECT_WORD_RIGHT = 'SelectWordRight'
+
+/** The parts of a keyboard event that decide whether it is a typing key. */
+export type KeyEventLike = Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey' | 'repeat'>
+
+/**
+ * The typing key a keyboard event stands for, or null when it is not one: a letter or other single
+ * character, Backspace, a whole-word Backspace (Ctrl/Option+Backspace), or a word selection
+ * (Ctrl/Option+Shift+Left or Right). Other Ctrl/Option shortcuts are not typing.
+ */
+export function typingKeyFor(event: KeyEventLike): string | null {
+  // Auto-repeat is ignored so keys still held from the menu (F+J, Q) don't type into the test.
+  if (event.repeat || event.metaKey) return null
+  const modified = event.ctrlKey || event.altKey
+  if (modified && event.shiftKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+    return event.key === 'ArrowLeft' ? SELECT_WORD_LEFT : SELECT_WORD_RIGHT
+  }
+  const wordBackspace = event.key === 'Backspace' && modified && !event.shiftKey
+  if (modified && !wordBackspace) return null
+  if (event.key !== 'Backspace' && event.key.length !== 1) return null
+  return wordBackspace ? WORD_BACKSPACE : event.key
+}
+
 /** A typing key press, timed when it happened (not when it was applied). */
 export interface QueuedKey {
   key: string
@@ -10,7 +44,7 @@ export interface QueuedKey {
 }
 
 /**
- * Listens for typing keys (one character, or Backspace) on the whole document
+ * Listens for typing keys (one character, Backspace, or a whole-word Backspace) on the whole document
  * while `enabled`, and hands them to `onKeys` once per animation frame: keys
  * that land in the same frame cost one render instead of one each. Each key
  * keeps the time it was pressed, so stats are unaffected.
@@ -48,14 +82,13 @@ export function useFrameKeys(
     if (!enabled) return
 
     function onKeyDown(event: KeyboardEvent) {
-      // Auto-repeat is ignored so keys still held from the menu (F+J, Q)
-      // don't type into the test.
-      if (event.repeat) return
-      if (event.ctrlKey || event.metaKey || event.altKey) return
-      if (event.key !== 'Backspace' && event.key.length !== 1) return
+      const key = typingKeyFor(event)
+      if (key === null) return
       event.preventDefault()
-      onKeyRef.current?.(event.key)
-      queue.current.push({ key: event.key, at: Date.now(), ts: performance.now() })
+      // Every accepted key goes to onKey, selection keys included: the typing sounds keep their
+      // own copy of the board and fall out of step if they miss a selection.
+      onKeyRef.current?.(key)
+      queue.current.push({ key, at: Date.now(), ts: performance.now() })
       if (frame.current === 0) frame.current = requestAnimationFrame(flush)
     }
 

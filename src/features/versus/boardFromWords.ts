@@ -1,5 +1,4 @@
-import type { Board } from '../typing/models/Board'
-import { createWord, type Word } from '../typing/models/Word'
+import { createBoard, type Board } from '../typing/models/Board'
 
 /**
  * Builds a typing board from an exact word list, for example the one the server
@@ -10,10 +9,5 @@ import { createWord, type Word } from '../typing/models/Word'
  * single spaces between them), so the Time Attack WordsDisplay works unchanged.
  */
 export function boardFromWords(words: string[]): Board {
-  const list: Word[] = []
-  words.forEach((word, i) => {
-    if (i > 0) list.push(createWord(' '))
-    list.push(createWord(word))
-  })
-  return { words: list, wordIndex: 0, letterIndex: 0 }
+  return createBoard(words)
 }
